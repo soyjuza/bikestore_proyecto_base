@@ -107,7 +107,7 @@ a.hello:hover{text-decoration:underline;text-underline-offset:3px}
    Estructura y animación de scroll tomadas de la referencia (diseño_2_html_css_javascript).
    ========================================================= */
 /* el recorrido es más largo que antes para que la bici alcance a deshacerse en cubos mientras la portada sigue fija */
-.hero{position:relative;height:330vh;background:#0E1114}
+.hero{position:relative;height:240vh;background:#0E1114}
 /* texto a la izquierda y bicicleta a la derecha; en celular, uno encima del otro */
 .stage{position:sticky;top:0;height:100vh;height:100svh;min-height:620px;overflow:hidden;color:#F4F5F5;display:grid;
   grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:center;gap:clamp(16px,3vw,56px);
