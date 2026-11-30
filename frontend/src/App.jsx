@@ -20,6 +20,7 @@ import ProfilePage from './pages/account/ProfilePage';
 import ChangePasswordPage from './pages/account/ChangePasswordPage';
 import AdminLayout from './pages/admin/AdminLayout';
 import DashboardPage from './pages/admin/DashboardPage';
+import OrdersAdminPage from './pages/admin/OrdersAdminPage';
 import ProductsAdminPage from './pages/admin/ProductsAdminPage';
 import UsersAdminPage from './pages/admin/UsersAdminPage';
 import './assets/styles.css';
@@ -59,6 +60,7 @@ export default function App() {
                                 <Route element={<ProtectedRoute roles={['admin']} message="Inicie sesión con una cuenta de administrador para entrar al panel." />}>
                                     <Route path="/admin" element={<AdminLayout />}>
                                         <Route index element={<DashboardPage />} />
+                                        <Route path="pedidos" element={<OrdersAdminPage />} />
                                         <Route path="productos" element={<ProductsAdminPage />} />
                                         <Route path="usuarios" element={<UsersAdminPage />} />
                                     </Route>

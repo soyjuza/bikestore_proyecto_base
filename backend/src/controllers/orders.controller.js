@@ -27,4 +27,23 @@ async function getMine(req, res, next) {
     }
 }
 
-module.exports = { create, listMine, getMine };
+// Panel del admin: todos los pedidos y cambio de estado del envío
+async function listAll(req, res, next) {
+    try {
+        const data = await ordersService.listAllOrders({ q: req.query.q, estado: req.query.estado });
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function advance(req, res, next) {
+    try {
+        const data = await ordersService.advanceOrder(req.params.numero, req.body?.estado);
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { create, listMine, getMine, listAll, advance };

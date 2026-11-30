@@ -17,3 +17,16 @@ export async function getMyOrder(numero) {
     if (USE_MOCK) return mock.getMyOrder(numero);
     return (await api(`/orders/mine/${encodeURIComponent(numero)}`)).data;
 }
+
+// Panel del admin: todos los pedidos de la tienda, con filtro por estado y búsqueda
+export async function getAllOrders(filters = {}) {
+    if (USE_MOCK) return mock.listAllOrders(filters);
+    const q = new URLSearchParams(filters).toString();
+    return (await api(`/orders${q ? `?${q}` : ''}`)).data;
+}
+
+// Pasa el pedido al siguiente estado del envío (el backend no deja devolverlo ni saltar pasos)
+export async function advanceOrder(numero, estado) {
+    if (USE_MOCK) return mock.advanceOrder(numero, estado);
+    return (await api(`/orders/${encodeURIComponent(numero)}/estado`, { method: 'PATCH', body: json({ estado }) })).data;
+}

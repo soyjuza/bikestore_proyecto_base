@@ -1,29 +1,54 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../hooks/useToast';
-import { EmptyState } from '../../components/ui';
-import { IconWarn } from '../../components/Icons';
+import { EmptyState, ProductImage } from '../../components/ui';
+import { CountUp, EstadoChip, SalesChart, StatusDonut, StockMeter, TopProducts } from '../../components/admin/Charts';
 import { CATEGORIAS, categoriaById } from '../../data/seed';
 import { exportExcel, getDashboard } from '../../services/reports.service';
-import { dateCO, money, plural, today } from '../../utils/format';
+import { ESTADOS } from '../account/orderStatus';
+import { dateCO, isoDate, money, today } from '../../utils/format';
 
-// Comparación de un KPI contra el periodo anterior de igual duración
+const INICIO_TIENDA = '2026-08-01';
+
+// Rangos rápidos de la barra de filtros
+function rangos() {
+    const hoy = today();
+    const d = new Date(hoy + 'T00:00:00');
+    const mes = isoDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    const tres = isoDate(new Date(d.getFullYear(), d.getMonth() - 2, 1));
+    return [
+        ['Este mes', mes, hoy],
+        ['Últimos 3 meses', tres < INICIO_TIENDA ? INICIO_TIENDA : tres, hoy],
+        ['Todo', INICIO_TIENDA, hoy]
+    ];
+}
+
+// Comparación contra el periodo anterior de igual duración. Si antes no hubo nada, no se muestra.
 function Delta({ now, before }) {
-    if (before == null || (!before && !now)) return null;
-    if (!before) return <em className="delta up" title="El periodo anterior no registró ventas">nuevo</em>;
+    if (!before) return null;
     const pct = Math.round(((now - before) / before) * 100);
-    if (!pct) return <em className="delta flat" title="Frente al periodo anterior de igual duración">sin cambio</em>;
+    if (!pct) return <em className="delta flat" title="Igual que el periodo anterior de la misma duración">sin cambio</em>;
     return (
-        <em className={`delta ${pct > 0 ? 'up' : 'down'}`} title="Frente al periodo anterior de igual duración">
-            {pct > 0 ? '+' : ''}{pct} %
+        <em className={`delta ${pct > 0 ? 'up' : 'down'}`} title="Frente al periodo anterior de la misma duración">
+            {pct > 0 ? '↑' : '↓'} {Math.abs(pct)} %
         </em>
+    );
+}
+
+function Kpi({ label, value, before, format, nota }) {
+    return (
+        <div className="box kpi">
+            <div className="top"><span>{label}</span><Delta now={value} before={before} /></div>
+            <strong><CountUp value={value} format={format} /></strong>
+            <small>{nota}</small>
+        </div>
     );
 }
 
 // RF-21..26: tablero con ventas, pedidos, más vendidos, alertas de inventario e informe exportable
 export default function DashboardPage() {
     const toast = useToast();
-    const [filters, setFilters] = useState({ desde: '2026-08-01', hasta: today(), categoria: 'todas' });
+    const [filters, setFilters] = useState({ desde: INICIO_TIENDA, hasta: today(), categoria: 'todas' });
     const [report, setReport] = useState(null);
     const [prev, setPrev] = useState(null);
     const [error, setError] = useState('');
@@ -73,15 +98,18 @@ export default function DashboardPage() {
     }
 
     const R = report;
-    const maxM = R ? Math.max(1, ...R.meses.map((m) => m.valor)) : 1;
-    const maxT = R ? Math.max(1, ...R.masVendidos.map((t) => t.cantidad)) : 1;
+    const ticket = (r) => (r && r.pedidosCount ? r.ventas / r.pedidosCount : 0);
+    const conteo = Object.fromEntries(ESTADOS.map((e) => [e, 0]));
+    R?.pedidos.forEach((o) => {
+        if (conteo[o.estado] !== undefined) conteo[o.estado] += 1;
+    });
 
     return (
         <>
             <div className="ahead">
                 <div>
-                    <h1>Tablero de control</h1>
-                    <p>Ventas, pedidos y productos más vendidos de la tienda.</p>
+                    <h1>Tablero</h1>
+                    <p>Del {dateCO(filters.desde)} al {dateCO(filters.hasta)}{filters.categoria !== 'todas' && `, solo ${catName.toLowerCase()}`}.</p>
                 </div>
                 <div className="acts no-print">
                     <button type="button" className="btn btn-outline btn-sm" onClick={toExcel} disabled={!R}>Exportar Excel</button>
@@ -89,127 +117,140 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            <form className="box filters no-print" onSubmit={(e) => e.preventDefault()}>
-                <div className="field">
-                    <label htmlFor="d-from">Desde</label>
-                    <input className="inp" type="date" id="d-from" name="desde" value={filters.desde} onChange={change} />
+            <form className="atool no-print" onSubmit={(e) => e.preventDefault()}>
+                <div className="seg" role="group" aria-label="Periodo rápido">
+                    {rangos().map(([nombre, desde, hasta]) => (
+                        <button
+                            key={nombre}
+                            type="button"
+                            aria-pressed={filters.desde === desde && filters.hasta === hasta}
+                            onClick={() => setFilters({ ...filters, desde, hasta })}
+                        >
+                            {nombre}
+                        </button>
+                    ))}
                 </div>
-                <div className="field">
-                    <label htmlFor="d-to">Hasta</label>
-                    <input className="inp" type="date" id="d-to" name="hasta" value={filters.hasta} onChange={change} />
-                </div>
-                <div className="field">
-                    <label htmlFor="d-cat">Categoría</label>
-                    <select className="sel" id="d-cat" name="categoria" value={filters.categoria} onChange={change}>
+                <label className="tf">
+                    <span>Desde</span>
+                    <input className="inp" type="date" name="desde" value={filters.desde} onChange={change} />
+                </label>
+                <label className="tf">
+                    <span>Hasta</span>
+                    <input className="inp" type="date" name="hasta" value={filters.hasta} onChange={change} />
+                </label>
+                <label className="tf">
+                    <span>Categoría</span>
+                    <select className="sel" name="categoria" value={filters.categoria} onChange={change}>
                         <option value="todas">Todas</option>
                         {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
-                </div>
+                </label>
             </form>
 
             {error && <p className="meta" role="alert">{error}</p>}
 
-            <p className="tcount">Periodo del {dateCO(filters.desde)} al {dateCO(filters.hasta)}, categoría: {catName.toLowerCase()}</p>
-
             {R && (
                 <>
                     <div className="kpis">
-                        <div className="box kpi">
-                            <div className="top"><span>Ventas totales</span><Delta now={R.ventas} before={prev?.ventas} /></div>
-                            <strong>{money(R.ventas)}</strong><small>Suma de los pedidos pagados</small>
+                        <Kpi label="Ventas" value={R.ventas} before={prev?.ventas} format={(n) => money(Math.round(n))} nota="Suma de los pedidos pagados" />
+                        <Kpi label="Pedidos" value={R.pedidosCount} before={prev?.pedidosCount} nota="Con pago aprobado" />
+                        <Kpi label="Ticket promedio" value={ticket(R)} before={ticket(prev)} format={(n) => money(Math.round(n))} nota="Lo que gasta un cliente por pedido" />
+                        <Kpi label="Unidades vendidas" value={R.unidades} before={prev?.unidades} nota="Productos despachados" />
+                    </div>
+
+                    <div className="panels">
+                        <div className="box panel">
+                            <div className="ph">
+                                <div>
+                                    <h3>Ventas por mes</h3>
+                                    <p className="sub">Pasa el mouse sobre un mes para ver pedidos y ticket promedio.</p>
+                                </div>
+                            </div>
+                            {R.ventas
+                                ? <SalesChart meses={R.meses} actual={today().slice(0, 7)} />
+                                : <EmptyState style={{ padding: 32 }}>Sin ventas en este periodo.</EmptyState>}
                         </div>
-                        <div className="box kpi">
-                            <div className="top"><span>Pedidos</span><Delta now={R.pedidosCount} before={prev?.pedidosCount} /></div>
-                            <strong>{R.pedidosCount}</strong><small>Pedidos con pago exitoso</small>
-                        </div>
-                        <div className="box kpi">
-                            <div className="top"><span>Unidades vendidas</span><Delta now={R.unidades} before={prev?.unidades} /></div>
-                            <strong>{R.unidades}</strong><small>Productos despachados</small>
+
+                        <div className="box panel">
+                            <div className="ph">
+                                <div>
+                                    <h3>Estado de los envíos</h3>
+                                    <p className="sub">Pedidos del periodo según dónde van.</p>
+                                </div>
+                                <Link className="linkbtn no-print" to="/admin/pedidos">Gestionar</Link>
+                            </div>
+                            {R.pedidos.length
+                                ? <StatusDonut conteo={conteo} total={R.pedidos.length} />
+                                : <EmptyState style={{ padding: 32 }}>No hay pedidos en este periodo.</EmptyState>}
                         </div>
                     </div>
 
                     <div className="panels">
                         <div className="box panel">
-                            <h3>Ventas por mes</h3>
-                            <p className="sub no-print">Pasa el cursor sobre cada barra para ver el valor.</p>
-                            {R.ventas ? (
-                                <>
-                                    <div className="cols">
-                                        {R.meses.map((m) => (
-                                            <div key={m.mes} className="col" tabIndex={0} style={{ '--h': `${((m.valor / maxM) * 100).toFixed(1)}%` }} aria-label={`${m.etiqueta}: ${money(m.valor)}`}>
-                                                <span className="tip">{m.etiqueta}: {money(m.valor)}</span><i />
-                                            </div>
-                                        ))}
-                                    </div>
-                                    <div className="xl">{R.meses.map((m) => <span key={m.mes}>{m.etiqueta}</span>)}</div>
-                                </>
-                            ) : <EmptyState style={{ padding: 32 }}>Sin ventas en este periodo.</EmptyState>}
+                            <div className="ph">
+                                <div>
+                                    <h3>Productos más vendidos</h3>
+                                    <p className="sub">Por unidades vendidas en el periodo.</p>
+                                </div>
+                            </div>
+                            {R.masVendidos.length
+                                ? <TopProducts items={R.masVendidos} />
+                                : <EmptyState style={{ padding: 32 }}>Sin ventas en este periodo.</EmptyState>}
                         </div>
 
                         <div className="box panel">
-                            <h3>Productos más vendidos</h3>
-                            <p className="sub">Unidades vendidas en el periodo.</p>
-                            {R.masVendidos.length ? (
-                                <ol className="hbars">
-                                    {R.masVendidos.map((t) => (
-                                        <li className="hb" key={t.nombre}>
-                                            <span className="nm">{t.nombre}</span>
-                                            <span className="vl">{t.cantidad} u., {money(t.valor)}</span>
-                                            <span className="tr"><i style={{ '--w': `${((t.cantidad / maxT) * 100).toFixed(1)}%` }} /></span>
+                            <div className="ph">
+                                <div>
+                                    <h3>Alertas de inventario</h3>
+                                    <p className="sub">Productos activos agotados o con 3 unidades o menos.</p>
+                                </div>
+                            </div>
+                            {R.alertas.length ? (
+                                <ul className="stk">
+                                    {R.alertas.map((p) => (
+                                        <li key={p.id_producto}>
+                                            <span className="thumb">{p.imagen && <ProductImage product={p} decorative />}</span>
+                                            <div>
+                                                <b>{p.nombre}</b>
+                                                <span className={`stk-n ${p.stock <= 0 ? 'out' : 'low'}`}>{p.stock <= 0 ? 'Agotado' : `Quedan ${p.stock}`}</span>
+                                                <StockMeter stock={p.stock} max={10} />
+                                            </div>
+                                            <Link className="btn btn-outline btn-sm no-print" to={`/admin/productos?editar=${p.id_producto}`}>Reponer</Link>
                                         </li>
                                     ))}
-                                </ol>
-                            ) : <EmptyState style={{ padding: 32 }}>Sin ventas en este periodo.</EmptyState>}
+                                </ul>
+                            ) : <p className="meta">Todo el inventario está por encima de 3 unidades.</p>}
                         </div>
                     </div>
 
-                    <div className="panels">
-                        <div className="box panel">
-                            <h3>Pedidos del periodo</h3>
-                            <p className="sub">{R.pedidos.length} {plural(R.pedidos.length, 'pedido', 'pedidos')}.</p>
-                            {R.pedidos.length ? (
-                                <>
-                                    <table className="tbl">
-                                        <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th className="num">Total</th></tr></thead>
-                                        <tbody>
-                                            {R.pedidos.slice(0, 8).map((o) => (
-                                                <tr key={o.numero}>
-                                                    <td className="first" data-l="Número"><b>{o.numero}</b></td>
-                                                    <td data-l="Fecha">{dateCO(o.fecha)}</td>
-                                                    <td data-l="Cliente">{o.cliente}</td>
-                                                    <td className="num" data-l="Total">{money(o.total)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                    {R.pedidos.length > 8 && <p className="tcount" style={{ marginTop: 12 }}>Se muestran los 8 más recientes. El informe exportado trae todos.</p>}
-                                </>
-                            ) : <EmptyState style={{ padding: 32 }}>No hay pedidos en este periodo.</EmptyState>}
+                    <div className="box panel" style={{ marginTop: 16 }}>
+                        <div className="ph">
+                            <div>
+                                <h3>Pedidos recientes</h3>
+                                <p className="sub">Los últimos del periodo. El informe exportado trae todos.</p>
+                            </div>
+                            <Link className="linkbtn no-print" to="/admin/pedidos">Ver todos</Link>
                         </div>
-
-                        <div className="box panel">
-                            <h3>Alertas de inventario</h3>
-                            <p className="sub">Productos activos agotados o con 3 unidades o menos.</p>
-                            {R.alertas.length ? (
-                                <div className="alerts">
-                                    {R.alertas.map((p) => {
-                                        const out = p.stock <= 0;
-                                        return (
-                                            <div key={p.id_producto} className={`al ${out ? 'crit' : 'warn'}`}>
-                                                <IconWarn />
-                                                <span className="lab">{out ? 'Agotado' : 'Stock bajo'}</span>
-                                                <span>{p.nombre}</span>
-                                                <span>{p.stock} u.</span>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : <p className="meta">Todo el inventario está por encima de 3 unidades.</p>}
-                            <Link className="linkbtn no-print" to="/admin/productos" style={{ marginTop: 10 }}>Actualizar existencias</Link>
-                        </div>
+                        {R.pedidos.length ? (
+                            <table className="tbl">
+                                <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Envío</th><th className="num">Total</th></tr></thead>
+                                <tbody>
+                                    {R.pedidos.slice(0, 6).map((o) => (
+                                        <tr key={o.numero}>
+                                            <td className="first" data-l="Número"><b>{o.numero}</b></td>
+                                            <td data-l="Fecha">{dateCO(String(o.fecha).slice(0, 10))}</td>
+                                            <td data-l="Cliente">{o.cliente}</td>
+                                            <td data-l="Envío"><EstadoChip estado={o.estado} /></td>
+                                            <td className="num" data-l="Total">{money(o.total)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        ) : <EmptyState style={{ padding: 32 }}>No hay pedidos en este periodo.</EmptyState>}
                     </div>
                 </>
             )}
         </>
     );
 }
+

@@ -70,6 +70,11 @@ Para ver un pago rechazado se usa una cuenta que termine en `0000` (responde 402
 - `GET /orders/mine` historial del cliente.
 - `GET /orders/mine/BS-2026-00001` un pedido.
 
+Con el token del admin:
+
+- `GET /orders` todos los pedidos. Acepta `?estado=Pagado` y `?q=` (número, nombre o correo).
+- `PATCH /orders/BS-2026-00001/estado` con `{ "estado": "En preparación" }`. Solo deja pasar al siguiente estado (Pagado → En preparación → Enviado → Entregado); si se intenta saltar o devolver responde 409.
+
 ## Mi cuenta (con token)
 
 - `PUT /users/me` con `{ "nombre": "...", "email": "..." }`.

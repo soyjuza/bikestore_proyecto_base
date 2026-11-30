@@ -61,7 +61,9 @@ describe("Tablero", () => {
 
   test("RF-23: productos más vendidos, de más a menos unidades", async () => {
     const res = await tablero("desde=2026-08-01&hasta=2026-10-31");
-    assert.deepEqual(res.body.data.masVendidos[0], { nombre: "Casco de ruta ventilado", cantidad: 5, valor: 500000 });
+    const { nombre, cantidad, valor, id_producto } = res.body.data.masVendidos[0];
+    assert.deepEqual({ nombre, cantidad, valor, id_producto }, { nombre: "Casco de ruta ventilado", cantidad: 5, valor: 500000, id_producto: 10 });
+    assert.ok(res.body.data.masVendidos[0].imagen);
     assert.equal(res.body.data.masVendidos.length, 3);
   });
 
@@ -80,12 +82,16 @@ describe("Tablero", () => {
 
   test("ventas por mes, con los meses sin ventas en cero", async () => {
     const res = await tablero("desde=2026-07-15&hasta=2026-10-31");
-    assert.deepEqual(res.body.data.meses, [
+    assert.deepEqual(res.body.data.meses.map(({ mes, etiqueta, valor }) => ({ mes, etiqueta, valor })), [
       { mes: "2026-07", etiqueta: "jul 26", valor: 0 },
       { mes: "2026-08", etiqueta: "ago 26", valor: 1099000 },
       { mes: "2026-09", etiqueta: "sep 26", valor: 300000 },
       { mes: "2026-10", etiqueta: "oct 26", valor: 5999000 },
     ]);
+    // los pedidos de cada mes suman los del periodo
+    const suma = res.body.data.meses.reduce((t, m) => t + m.pedidos, 0);
+    assert.equal(suma, res.body.data.pedidosCount);
+    assert.equal(res.body.data.meses[0].pedidos, 0);
   });
 
   test("RF-21: alertas de productos activos con 3 unidades o menos", async () => {

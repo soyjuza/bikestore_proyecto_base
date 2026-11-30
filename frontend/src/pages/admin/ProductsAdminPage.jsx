@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useCart } from '../../hooks/useCart';
 import { useToast } from '../../hooks/useToast';
 import { EmptyState, Field, Message, ProductImage } from '../../components/ui';
 import { CATEGORIAS, categoriaById } from '../../data/seed';
 import { createProduct, getProducts, setProductActive, updateProduct } from '../../services/products.service';
 import { money, urlImagen } from '../../utils/format';
+import { CountUp, StockMeter } from '../../components/admin/Charts';
+import { avisarCambio } from './AdminLayout';
+
+// Tarjetas de arriba: cada una es un filtro
+const GRUPOS = {
+    todos: { nombre: 'Todos', test: () => true },
+    activos: { nombre: 'Activos', color: 'var(--green)', test: (p) => p.activo },
+    bajo: { nombre: 'Stock bajo', color: 'var(--amber)', test: (p) => p.activo && p.stock > 0 && p.stock <= 3 },
+    agotados: { nombre: 'Agotados', color: 'var(--accent)', test: (p) => p.activo && p.stock <= 0 },
+    inactivos: { nombre: 'Inactivos', color: 'var(--muted2)', test: (p) => !p.activo }
+};
 
 const EMPTY = { nombre: '', descripcion: '', categoria: 'montana', precio: '', stock: '' };
 
@@ -122,6 +134,7 @@ export default function ProductsAdminPage() {
     const { refreshProducts } = useCart();
     const [products, setProducts] = useState([]);
     const [filters, setFilters] = useState({ q: '', categoria: 'todas', estado: 'todos' });
+    const [params, setParams] = useSearchParams();
     const [editing, setEditing] = useState(undefined); // undefined: cerrado, null: nuevo, objeto: editar
     const dialogRef = useRef(null);
 
@@ -137,6 +150,16 @@ export default function ProductsAdminPage() {
         load();
     }, [load]);
 
+    // /admin/productos?editar=3 abre ese producto (lo usa «Reponer» en el tablero)
+    useEffect(() => {
+        const id = Number(params.get('editar'));
+        if (!id || !products.length) return;
+        const p = products.find((x) => x.id_producto === id);
+        if (p) setEditing(p);
+        params.delete('editar');
+        setParams(params, { replace: true });
+    }, [params, products, setParams]);
+
     useEffect(() => {
         const d = dialogRef.current;
         if (editing !== undefined && !d.open) d.showModal();
@@ -146,6 +169,7 @@ export default function ProductsAdminPage() {
     async function afterChange() {
         await load();
         refreshProducts();
+        avisarCambio();
     }
 
     async function toggle(p) {
@@ -174,7 +198,7 @@ export default function ProductsAdminPage() {
     const q = filters.q.trim().toLowerCase();
     const list = products.filter((p) => (!q || p.nombre.toLowerCase().includes(q))
         && (filters.categoria === 'todas' || p.categoria === filters.categoria)
-        && (filters.estado === 'todos' || (filters.estado === 'activos') === p.activo));
+        && GRUPOS[filters.estado].test(p));
 
     const setF = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
 
@@ -188,34 +212,34 @@ export default function ProductsAdminPage() {
                 <button className="btn btn-primary" onClick={() => setEditing(null)}>Nuevo producto</button>
             </div>
 
-            <form className="box filters" role="search" onSubmit={(e) => e.preventDefault()}>
-                <div className="field" style={{ flex: '2 1 240px' }}>
-                    <label htmlFor="ap-q">Buscar por nombre</label>
-                    <input className="inp" id="ap-q" name="q" type="search" value={filters.q} onChange={setF} placeholder="Ej.: casco, MTB" />
-                </div>
-                <div className="field">
-                    <label htmlFor="ap-cat">Categoría</label>
-                    <select className="sel" id="ap-cat" name="categoria" value={filters.categoria} onChange={setF}>
+            <div className="sumcards" role="group" aria-label="Filtrar productos">
+                {Object.entries(GRUPOS).map(([k, g]) => (
+                    <button key={k} type="button" aria-pressed={filters.estado === k} onClick={() => setFilters({ ...filters, estado: k })} style={g.color ? { '--c': g.color } : undefined}>
+                        <span>{g.color && <i />}{g.nombre}</span>
+                        <strong><CountUp value={products.filter(g.test).length} /></strong>
+                    </button>
+                ))}
+            </div>
+
+            <form className="atool" role="search" onSubmit={(e) => e.preventDefault()}>
+                <label className="tf grow">
+                    <span className="vh">Buscar por nombre</span>
+                    <input className="inp" name="q" type="search" value={filters.q} onChange={setF} placeholder="Buscar por nombre, ej.: casco, MTB" />
+                </label>
+                <label className="tf">
+                    <span>Categoría</span>
+                    <select className="sel" name="categoria" value={filters.categoria} onChange={setF}>
                         <option value="todas">Todas</option>
                         {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
-                </div>
-                <div className="field">
-                    <label htmlFor="ap-est">Estado</label>
-                    <select className="sel" id="ap-est" name="estado" value={filters.estado} onChange={setF}>
-                        <option value="todos">Todos</option>
-                        <option value="activos">Activos</option>
-                        <option value="inactivos">Inactivos</option>
-                    </select>
-                </div>
+                </label>
+                <p className="tcount" aria-live="polite">{list.length} de {products.length}</p>
             </form>
-
-            <p className="tcount" aria-live="polite">{list.length} de {products.length} productos</p>
 
             {list.length ? (
                 <div className="box">
                     <table className="tbl">
-                        <thead><tr><th>Producto</th><th className="num">Precio</th><th className="num">Existencias</th><th>Estado</th><th className="num">Acciones</th></tr></thead>
+                        <thead><tr><th>Producto</th><th className="num">Precio</th><th>Existencias</th><th>Estado</th><th className="num">Acciones</th></tr></thead>
                         <tbody>
                             {list.map((p) => (
                                 <tr key={p.id_producto}>
@@ -226,7 +250,7 @@ export default function ProductsAdminPage() {
                                         </div>
                                     </td>
                                     <td className="num" data-l="Precio">{money(p.precio)}</td>
-                                    <td className="num" data-l="Existencias">{p.stock}</td>
+                                    <td data-l="Existencias"><div className="stkcell"><b>{p.stock}</b><StockMeter stock={p.stock} max={20} /></div></td>
                                     <td data-l="Estado"><Status p={p} /></td>
                                     <td data-l="Acciones">
                                         <div className="acts">

@@ -62,7 +62,21 @@ function seedPedidos() {
             direccion: 'Calle 30 # 28-14'
         });
     }
-    return out;
+    return conEstado(out);
+}
+
+/* Estado del envío. En el backend real lo cambia el admin (PATCH /orders/:numero/estado).
+   Los pedidos de ejemplo arrancan con un estado según su antigüedad para que el panel tenga de todo. */
+export const ESTADOS_ENVIO = ['Pagado', 'En preparación', 'Enviado', 'Entregado'];
+
+function conEstado(pedidos) {
+    const ultimos = pedidos.length;
+    pedidos.forEach((o, i) => {
+        if (o.estado) return;
+        const desdeElFinal = ultimos - 1 - i;
+        o.estado = desdeElFinal < 2 ? 'Pagado' : desdeElFinal < 4 ? 'En preparación' : desdeElFinal < 6 ? 'Enviado' : 'Entregado';
+    });
+    return pedidos;
 }
 
 function fresh() {
@@ -84,6 +98,8 @@ try {
     DB = null;
 }
 if (!DB || !DB.productos || !DB.usuarios) DB = fresh();
+// datos guardados antes de que existiera el estado del envío
+if (DB.pedidos.some((o) => !o.estado)) conEstado(DB.pedidos.sort((a, b) => (a.numero < b.numero ? -1 : 1)));
 
 function save() {
     try {
@@ -299,7 +315,8 @@ export async function createOrder({ direccion, ciudad, telefono, numeroCuenta })
         direccion,
         ciudad,
         telefono,
-        ultimos4: num.slice(-4)
+        ultimos4: num.slice(-4),
+        estado: 'Pagado'
     };
     DB.pedidos.push(pedido);
     DB.carritos[u.id_usuario] = [];
@@ -323,6 +340,34 @@ export async function getMyOrder(numero) {
     const u = currentUser();
     const o = DB.pedidos.find((x) => x.numero === numero && x.id_usuario === u.id_usuario);
     if (!o) throw new MockError('Pedido no encontrado', 404);
+    return clone(o);
+}
+
+// Panel del admin: todos los pedidos (equivale a GET /orders?estado=&q=)
+export async function listAllOrders({ estado = 'todos', q = '' } = {}) {
+    await wait(60);
+    requireAdmin();
+    const t = q.trim().toLowerCase();
+    return clone(DB.pedidos
+        .filter((o) => (estado === 'todos' || o.estado === estado)
+            && (!t || o.numero.toLowerCase().includes(t) || o.cliente.toLowerCase().includes(t) || o.email.toLowerCase().includes(t)))
+        .sort(byDateDesc));
+}
+
+// Solo se avanza de a un paso (equivale a PATCH /orders/:numero/estado)
+export async function advanceOrder(numero, estado) {
+    await wait(120);
+    requireAdmin();
+    const o = DB.pedidos.find((x) => x.numero === numero);
+    if (!o) throw new MockError('Pedido no encontrado', 404);
+    const destino = ESTADOS_ENVIO.indexOf(estado);
+    if (destino < 1) throw new MockError('Estado no válido', 400);
+    if (o.estado !== ESTADOS_ENVIO[destino - 1]) {
+        const siguiente = ESTADOS_ENVIO[ESTADOS_ENVIO.indexOf(o.estado) + 1];
+        throw new MockError(siguiente ? `El pedido está en «${o.estado}»: solo puede pasar a «${siguiente}»` : 'El pedido ya fue entregado', 409);
+    }
+    o.estado = estado;
+    save();
     return clone(o);
 }
 
@@ -396,17 +441,21 @@ export async function getDashboard({ desde, hasta, categoria }) {
     let unidades = 0;
     const porProducto = {};
     const porMes = {};
+    const pedidosMes = {};
     pedidos.forEach((o) => {
         o.items.filter(lineOk).forEach((l) => {
             const v = l.precio * l.cantidad;
             ventas += v;
             unidades += l.cantidad;
-            porProducto[l.id_producto] = porProducto[l.id_producto] || { nombre: l.nombre, cantidad: 0, valor: 0 };
+            porProducto[l.id_producto] = porProducto[l.id_producto]
+                || { id_producto: l.id_producto, nombre: l.nombre, imagen: findProduct(l.id_producto)?.imagen, cantidad: 0, valor: 0 };
             porProducto[l.id_producto].cantidad += l.cantidad;
             porProducto[l.id_producto].valor += v;
             const m = o.fecha.slice(0, 7);
             porMes[m] = (porMes[m] || 0) + v;
         });
+        const m = o.fecha.slice(0, 7);
+        pedidosMes[m] = (pedidosMes[m] || 0) + 1;
     });
 
     const masVendidos = Object.values(porProducto)
@@ -419,14 +468,14 @@ export async function getDashboard({ desde, hasta, categoria }) {
     a.setDate(1);
     while (a <= b && meses.length < 14) {
         const k = isoDate(a).slice(0, 7);
-        meses.push({ mes: k, etiqueta: MES[a.getMonth()] + ' ' + String(a.getFullYear()).slice(2), valor: porMes[k] || 0 });
+        meses.push({ mes: k, etiqueta: MES[a.getMonth()] + ' ' + String(a.getFullYear()).slice(2), valor: porMes[k] || 0, pedidos: pedidosMes[k] || 0 });
         a.setMonth(a.getMonth() + 1);
     }
 
     const alertas = DB.productos
         .filter((p) => p.activo && p.stock <= 3)
         .sort((x, y) => x.stock - y.stock)
-        .map((p) => ({ id_producto: p.id_producto, nombre: p.nombre, stock: p.stock }));
+        .map((p) => ({ id_producto: p.id_producto, nombre: p.nombre, imagen: p.imagen, stock: p.stock }));
 
     return clone({
         ventas,

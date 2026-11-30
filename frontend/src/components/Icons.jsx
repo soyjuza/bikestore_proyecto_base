@@ -111,3 +111,21 @@ export function IconEyeOff() {
         </svg>
     );
 }
+
+export function IconTruck() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M2.5 6h11v10h-11zM13.5 9.5h4l3.5 3.5v3h-7.5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            <circle cx="6.5" cy="17.5" r="1.8" stroke="currentColor" strokeWidth="1.5" fill="var(--band, #15181B)" />
+            <circle cx="17" cy="17.5" r="1.8" stroke="currentColor" strokeWidth="1.5" fill="var(--band, #15181B)" />
+        </svg>
+    );
+}
+
+export function IconLogout() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M14 4H6v16h8M10 12h10M17 8.5 20.5 12 17 15.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}

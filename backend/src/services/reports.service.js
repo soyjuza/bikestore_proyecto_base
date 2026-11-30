@@ -8,10 +8,10 @@ const { texto, esFecha } = require("../utils/validar");
    Formato de getDashboard:
    {
      ventas, pedidosCount, unidades,
-     meses:       [{ mes: 'YYYY-MM', etiqueta: 'ago 26', valor }],
-     masVendidos: [{ nombre, cantidad, valor }]            (top 5 por unidades),
-     pedidos:     [{ numero, fecha, cliente, email, total }] (más recientes primero),
-     alertas:     [{ id_producto, nombre, stock }]          (activos con stock <= 3)
+     meses:       [{ mes: 'YYYY-MM', etiqueta: 'ago 26', valor, pedidos }],
+     masVendidos: [{ id_producto, nombre, imagen, cantidad, valor }]  (top 5 por unidades),
+     pedidos:     [{ numero, fecha, estado, cliente, email, total }]  (más recientes primero),
+     alertas:     [{ id_producto, nombre, imagen, stock }]            (activos con stock <= 3)
    }
    Si categoria !== 'todas', solo cuentan las líneas de esa categoría.
    Los carritos también viven en pedidos, por eso todas las consultas llevan estado <> 'Carrito'. */
@@ -43,8 +43,8 @@ async function validarFiltros(filters) {
   return { desde, hasta, categoria, categoriaNombre };
 }
 
-// Lista de meses entre las dos fechas, cada uno con sus ventas (0 si no hubo)
-function mesesDelPeriodo(desde, hasta, ventasPorMes) {
+// Lista de meses entre las dos fechas, cada uno con sus ventas y pedidos (0 si no hubo)
+function mesesDelPeriodo(desde, hasta, ventasPorMes, pedidosPorMes = {}) {
   const meses = [];
   let anio = Number(desde.slice(0, 4));
   let mes = Number(desde.slice(5, 7));
@@ -57,6 +57,7 @@ function mesesDelPeriodo(desde, hasta, ventasPorMes) {
       mes: clave,
       etiqueta: `${MES[mes - 1]} ${String(anio).slice(2)}`,
       valor: ventasPorMes[clave] || 0,
+      pedidos: pedidosPorMes[clave] || 0,
     });
     mes += 1;
     if (mes > 12) {
@@ -91,7 +92,8 @@ async function getDashboard(filters) {
   );
 
   const [porMes] = await pool.execute(
-    `SELECT DATE_FORMAT(p.fecha, '%Y-%m') AS mes, SUM(d.precio * d.cantidad) AS valor
+    `SELECT DATE_FORMAT(p.fecha, '%Y-%m') AS mes, SUM(d.precio * d.cantidad) AS valor,
+            COUNT(DISTINCT p.id_pedido) AS pedidos
      ${lineas}
      GROUP BY mes`,
     params,
@@ -99,16 +101,16 @@ async function getDashboard(filters) {
 
   // RF-23
   const [masVendidos] = await pool.execute(
-    `SELECT pr.nombre, SUM(d.cantidad) AS cantidad, SUM(d.precio * d.cantidad) AS valor
+    `SELECT pr.id_producto, pr.nombre, pr.imagen, SUM(d.cantidad) AS cantidad, SUM(d.precio * d.cantidad) AS valor
      ${lineas}
-     GROUP BY pr.id_producto, pr.nombre
+     GROUP BY pr.id_producto, pr.nombre, pr.imagen
      ORDER BY cantidad DESC, valor DESC
      LIMIT 5`,
     params,
   );
 
   const [pedidos] = await pool.execute(
-    `SELECT p.numero, p.fecha, u.nombre AS cliente, u.email,
+    `SELECT p.numero, p.fecha, p.estado, u.nombre AS cliente, u.email,
             (SELECT SUM(dt.cantidad * dt.precio) FROM pedido_detalle dt WHERE dt.id_pedido = p.id_pedido) AS total
        FROM pedidos p
        JOIN usuarios u ON u.id_usuario = p.id_usuario
@@ -119,21 +121,29 @@ async function getDashboard(filters) {
 
   // RF-21: alertas de inventario
   const [alertas] = await pool.execute(
-    "SELECT id_producto, nombre, stock FROM productos WHERE activo = 1 AND stock <= ? ORDER BY stock, id_producto",
+    "SELECT id_producto, nombre, imagen, stock FROM productos WHERE activo = 1 AND stock <= ? ORDER BY stock, id_producto",
     [STOCK_BAJO],
   );
 
   const ventasPorMes = {};
+  const pedidosPorMes = {};
   porMes.forEach((m) => {
     ventasPorMes[m.mes] = Number(m.valor);
+    pedidosPorMes[m.mes] = Number(m.pedidos);
   });
 
   return {
     ventas: Number(totales.ventas),
     pedidosCount: Number(totales.pedidosCount),
     unidades: Number(totales.unidades),
-    meses: mesesDelPeriodo(desde, hasta, ventasPorMes),
-    masVendidos: masVendidos.map((m) => ({ nombre: m.nombre, cantidad: Number(m.cantidad), valor: Number(m.valor) })),
+    meses: mesesDelPeriodo(desde, hasta, ventasPorMes, pedidosPorMes),
+    masVendidos: masVendidos.map((m) => ({
+      id_producto: m.id_producto,
+      nombre: m.nombre,
+      imagen: m.imagen,
+      cantidad: Number(m.cantidad),
+      valor: Number(m.valor),
+    })),
     pedidos: pedidos.map((p) => ({ ...p, total: Number(p.total) })),
     alertas,
   };

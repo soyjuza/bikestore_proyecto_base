@@ -67,6 +67,15 @@ export default function Layout() {
         };
     }, [pathname]);
 
+    // El panel del administrador tiene su propio menú: sin el encabezado ni el pie de la tienda
+    if (section === 'admin') {
+        return (
+            <main id="view" tabIndex={-1} ref={mainRef}>
+                <Outlet />
+            </main>
+        );
+    }
+
     return (
         <>
             <div className="progress" ref={progressRef} />

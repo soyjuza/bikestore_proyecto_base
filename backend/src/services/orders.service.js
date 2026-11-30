@@ -222,4 +222,84 @@ async function getUserOrder(idUsuario, numero) {
   return agrupar(rows)[0];
 }
 
-module.exports = { createOrder, listUserOrders, getUserOrder };
+
+/* Estado del envío (lo cambia el administrador desde el panel).
+   Solo se avanza de a un paso: Pagado -> En preparación -> Enviado -> Entregado.
+   No se puede devolver ni saltar pasos. */
+const ESTADOS_ENVIO = ["Pagado", "En preparación", "Enviado", "Entregado"];
+
+// Todos los pedidos de la tienda (panel del admin). ?estado= filtra, ?q= busca por número, nombre o correo.
+async function listAllOrders({ q, estado } = {}) {
+  const where = ["p.estado <> 'Carrito'"];
+  const params = [];
+
+  if (estado !== undefined && estado !== "" && estado !== "todos") {
+    if (!ESTADOS_ENVIO.includes(estado)) {
+      throw new AppError("Estado no válido", 400);
+    }
+    where.push("p.estado = ?");
+    params.push(estado);
+  }
+
+  const busqueda = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  if (busqueda) {
+    where.push("(p.numero LIKE ? OR u.nombre LIKE ? OR u.email LIKE ?)");
+    const like = `%${busqueda}%`;
+    params.push(like, like, like);
+  }
+
+  const [rows] = await pool.execute(
+    `${SELECT_PEDIDOS}
+      WHERE ${where.join(" AND ")}
+      ORDER BY p.fecha DESC, p.id_pedido DESC, d.id_producto`,
+    params,
+  );
+  return agrupar(rows);
+}
+
+async function getOrder(numero) {
+  const [rows] = await pool.execute(
+    `${SELECT_PEDIDOS}
+      WHERE p.numero = ? AND p.estado <> 'Carrito'
+      ORDER BY d.id_producto`,
+    [numero],
+  );
+  return rows.length ? agrupar(rows)[0] : null;
+}
+
+// Pasa el pedido al siguiente estado. El body trae el estado al que se quiere pasar
+// para que dos administradores no avancen el mismo pedido dos veces sin darse cuenta.
+async function advanceOrder(numero, estadoNuevo) {
+  if (typeof numero !== "string" || !/^BS-\d{4}-\d{5,10}$/.test(numero)) {
+    throw new AppError("Pedido no encontrado", 404);
+  }
+  const destino = ESTADOS_ENVIO.indexOf(estadoNuevo);
+  if (destino < 1) {
+    throw new AppError("Estado no válido", 400);
+  }
+  const anterior = ESTADOS_ENVIO[destino - 1];
+
+  // el WHERE con el estado anterior hace que el cambio sea de un solo paso aunque lleguen dos solicitudes a la vez
+  const [result] = await pool.execute(
+    "UPDATE pedidos SET estado = ? WHERE numero = ? AND estado = ?",
+    [estadoNuevo, numero, anterior],
+  );
+
+  if (!result.affectedRows) {
+    const actual = await getOrder(numero);
+    if (!actual) {
+      throw new AppError("Pedido no encontrado", 404);
+    }
+    const siguiente = ESTADOS_ENVIO[ESTADOS_ENVIO.indexOf(actual.estado) + 1];
+    throw new AppError(
+      siguiente
+        ? `El pedido está en «${actual.estado}»: solo puede pasar a «${siguiente}»`
+        : "El pedido ya fue entregado",
+      409,
+    );
+  }
+
+  return getOrder(numero);
+}
+
+module.exports = { createOrder, listUserOrders, getUserOrder, listAllOrders, advanceOrder, ESTADOS_ENVIO };

@@ -3,14 +3,29 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { EmptyState } from '../../components/ui';
 import { getUsers, setUserActive, updateUserRole } from '../../services/users.service';
-import { dateCO, initials, plural } from '../../utils/format';
+import { dateCO, initials } from '../../utils/format';
+import { CountUp } from '../../components/admin/Charts';
+
+const GRUPOS = {
+    todos: { nombre: 'Todos', test: () => true },
+    admin: { nombre: 'Administradores', color: 'var(--ink)', test: (u) => u.rol === 'admin' },
+    cliente: { nombre: 'Clientes', color: 'var(--blue)', test: (u) => u.rol === 'cliente' },
+    off: { nombre: 'Desactivadas', color: 'var(--muted2)', test: (u) => !u.activo }
+};
+
+// color del avatar según el nombre: siempre el mismo para la misma persona
+function tono(nombre) {
+    let h = 0;
+    for (const ch of nombre) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return h;
+}
 
 // RF-27..31: consultar cuentas, asignar roles y activar o desactivar el acceso
 export default function UsersAdminPage() {
     const { user: me } = useAuth();
     const toast = useToast();
     const [users, setUsers] = useState([]);
-    const [filters, setFilters] = useState({ q: '', rol: 'todos' });
+    const [filters, setFilters] = useState({ q: '', grupo: 'todos' });
 
     const load = useCallback(async () => {
         try {
@@ -46,10 +61,9 @@ export default function UsersAdminPage() {
 
     const q = filters.q.trim().toLowerCase();
     const list = users.filter((u) => (!q || u.nombre.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-        && (filters.rol === 'todos' || u.rol === filters.rol));
+        && GRUPOS[filters.grupo].test(u));
 
     const setF = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
-    const admins = users.filter((u) => u.rol === 'admin').length;
 
     return (
         <>
@@ -58,29 +72,24 @@ export default function UsersAdminPage() {
                     <h1>Usuarios</h1>
                     <p>Consulta las cuentas, asigna roles y activa o desactiva el acceso.</p>
                 </div>
-                {users.length > 0 && (
-                    <p className="hstat">
-                        {admins} {plural(admins, 'administrador', 'administradores')} · {users.length - admins} {plural(users.length - admins, 'cliente', 'clientes')}
-                    </p>
-                )}
             </div>
 
-            <form className="box filters" role="search" onSubmit={(e) => e.preventDefault()}>
-                <div className="field" style={{ flex: '2 1 260px' }}>
-                    <label htmlFor="au-q">Buscar por nombre o correo</label>
-                    <input className="inp" id="au-q" name="q" type="search" value={filters.q} onChange={setF} placeholder="Ej.: laura, @correo.co" />
-                </div>
-                <div className="field">
-                    <label htmlFor="au-rol">Rol</label>
-                    <select className="sel" id="au-rol" name="rol" value={filters.rol} onChange={setF}>
-                        <option value="todos">Todos</option>
-                        <option value="cliente">Cliente</option>
-                        <option value="admin">Administrador</option>
-                    </select>
-                </div>
-            </form>
+            <div className="sumcards" role="group" aria-label="Filtrar usuarios">
+                {Object.entries(GRUPOS).map(([k, g]) => (
+                    <button key={k} type="button" aria-pressed={filters.grupo === k} onClick={() => setFilters({ ...filters, grupo: k })} style={g.color ? { '--c': g.color } : undefined}>
+                        <span>{g.color && <i />}{g.nombre}</span>
+                        <strong><CountUp value={users.filter(g.test).length} /></strong>
+                    </button>
+                ))}
+            </div>
 
-            <p className="tcount" aria-live="polite">{list.length} de {users.length} usuarios</p>
+            <form className="atool" role="search" onSubmit={(e) => e.preventDefault()}>
+                <label className="tf grow">
+                    <span className="vh">Buscar por nombre o correo</span>
+                    <input className="inp" name="q" type="search" value={filters.q} onChange={setF} placeholder="Buscar por nombre o correo, ej.: laura, @correo.co" />
+                </label>
+                <p className="tcount" aria-live="polite">{list.length} de {users.length}</p>
+            </form>
 
             {list.length ? (
                 <div className="box">
@@ -93,7 +102,7 @@ export default function UsersAdminPage() {
                                     <tr key={u.id_usuario}>
                                         <td className="first" data-l="Usuario">
                                             <div className="who">
-                                                <span className="avatar">{initials(u.nombre)}</span>
+                                                <span className="avatar" style={{ '--hue': tono(u.nombre) }}>{initials(u.nombre)}</span>
                                                 <div><b>{u.nombre}{isMe && ' (tú)'}</b><small>{u.email}</small></div>
                                             </div>
                                         </td>
