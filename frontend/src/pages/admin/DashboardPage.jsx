@@ -7,11 +7,25 @@ import { CATEGORIAS, categoriaById } from '../../data/seed';
 import { exportExcel, getDashboard } from '../../services/reports.service';
 import { dateCO, money, plural, today } from '../../utils/format';
 
+// Comparación de un KPI contra el periodo anterior de igual duración
+function Delta({ now, before }) {
+    if (before == null || (!before && !now)) return null;
+    if (!before) return <em className="delta up" title="El periodo anterior no registró ventas">nuevo</em>;
+    const pct = Math.round(((now - before) / before) * 100);
+    if (!pct) return <em className="delta flat" title="Frente al periodo anterior de igual duración">sin cambio</em>;
+    return (
+        <em className={`delta ${pct > 0 ? 'up' : 'down'}`} title="Frente al periodo anterior de igual duración">
+            {pct > 0 ? '+' : ''}{pct} %
+        </em>
+    );
+}
+
 // RF-21..26: tablero con ventas, pedidos, más vendidos, alertas de inventario e informe exportable
 export default function DashboardPage() {
     const toast = useToast();
     const [filters, setFilters] = useState({ desde: '2026-08-01', hasta: today(), categoria: 'todas' });
     const [report, setReport] = useState(null);
+    const [prev, setPrev] = useState(null);
     const [error, setError] = useState('');
 
     useEffect(() => {
@@ -19,6 +33,18 @@ export default function DashboardPage() {
         getDashboard(filters).then(
             (r) => alive && (setReport(r), setError('')),
             (err) => alive && setError(err.message)
+        );
+        const d1 = new Date(filters.desde);
+        const d2 = new Date(filters.hasta);
+        const dias = Math.round((d2 - d1) / 86400000) + 1;
+        const iso = (d) => d.toISOString().slice(0, 10);
+        const fin = new Date(d1);
+        fin.setUTCDate(fin.getUTCDate() - 1);
+        const inicio = new Date(fin);
+        inicio.setUTCDate(inicio.getUTCDate() - (dias - 1));
+        getDashboard({ ...filters, desde: iso(inicio), hasta: iso(fin) }).then(
+            (r) => alive && setPrev(r),
+            () => alive && setPrev(null)
         );
         return () => {
             alive = false;
@@ -57,6 +83,10 @@ export default function DashboardPage() {
                     <h1>Tablero de control</h1>
                     <p>Ventas, pedidos y productos más vendidos de la tienda.</p>
                 </div>
+                <div className="acts no-print">
+                    <button type="button" className="btn btn-outline btn-sm" onClick={toExcel} disabled={!R}>Exportar Excel</button>
+                    <button type="button" className="btn btn-dark btn-sm" onClick={() => window.print()}>Exportar PDF</button>
+                </div>
             </div>
 
             <form className="box filters no-print" onSubmit={(e) => e.preventDefault()}>
@@ -75,10 +105,6 @@ export default function DashboardPage() {
                         {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                     </select>
                 </div>
-                <div className="acts">
-                    <button type="button" className="btn btn-outline btn-sm" onClick={toExcel} disabled={!R}>Exportar Excel</button>
-                    <button type="button" className="btn btn-dark btn-sm" onClick={() => window.print()}>Exportar PDF</button>
-                </div>
             </form>
 
             {error && <p className="meta" role="alert">{error}</p>}
@@ -88,15 +114,24 @@ export default function DashboardPage() {
             {R && (
                 <>
                     <div className="kpis">
-                        <div className="box kpi"><span>Ventas totales</span><strong>{money(R.ventas)}</strong><small>Suma de los pedidos pagados</small></div>
-                        <div className="box kpi"><span>Pedidos</span><strong>{R.pedidosCount}</strong><small>Pedidos con pago exitoso</small></div>
-                        <div className="box kpi"><span>Unidades vendidas</span><strong>{R.unidades}</strong><small>Productos despachados</small></div>
+                        <div className="box kpi">
+                            <div className="top"><span>Ventas totales</span><Delta now={R.ventas} before={prev?.ventas} /></div>
+                            <strong>{money(R.ventas)}</strong><small>Suma de los pedidos pagados</small>
+                        </div>
+                        <div className="box kpi">
+                            <div className="top"><span>Pedidos</span><Delta now={R.pedidosCount} before={prev?.pedidosCount} /></div>
+                            <strong>{R.pedidosCount}</strong><small>Pedidos con pago exitoso</small>
+                        </div>
+                        <div className="box kpi">
+                            <div className="top"><span>Unidades vendidas</span><Delta now={R.unidades} before={prev?.unidades} /></div>
+                            <strong>{R.unidades}</strong><small>Productos despachados</small>
+                        </div>
                     </div>
 
                     <div className="panels">
                         <div className="box panel">
                             <h3>Ventas por mes</h3>
-                            <p className="sub">Pasa el cursor sobre cada barra para ver el valor.</p>
+                            <p className="sub no-print">Pasa el cursor sobre cada barra para ver el valor.</p>
                             {R.ventas ? (
                                 <>
                                     <div className="cols">

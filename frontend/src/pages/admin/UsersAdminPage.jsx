@@ -3,7 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { EmptyState } from '../../components/ui';
 import { getUsers, setUserActive, updateUserRole } from '../../services/users.service';
-import { dateCO, initials } from '../../utils/format';
+import { dateCO, initials, plural } from '../../utils/format';
 
 // RF-27..31: consultar cuentas, asignar roles y activar o desactivar el acceso
 export default function UsersAdminPage() {
@@ -49,6 +49,7 @@ export default function UsersAdminPage() {
         && (filters.rol === 'todos' || u.rol === filters.rol));
 
     const setF = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
+    const admins = users.filter((u) => u.rol === 'admin').length;
 
     return (
         <>
@@ -57,6 +58,11 @@ export default function UsersAdminPage() {
                     <h1>Usuarios</h1>
                     <p>Consulta las cuentas, asigna roles y activa o desactiva el acceso.</p>
                 </div>
+                {users.length > 0 && (
+                    <p className="hstat">
+                        {admins} {plural(admins, 'administrador', 'administradores')} · {users.length - admins} {plural(users.length - admins, 'cliente', 'clientes')}
+                    </p>
+                )}
             </div>
 
             <form className="box filters" role="search" onSubmit={(e) => e.preventDefault()}>
