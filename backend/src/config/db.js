@@ -12,7 +12,7 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   // las fechas llegan como texto (2026-11-10 14:30:00) y así no se corren de día al pasarlas a JSON
   dateStrings: true,
-  // los DECIMAL (precio, total) llegan como número
+  // los DECIMAL (precio, monto, sumas) llegan como número
   decimalNumbers: true,
 });
 

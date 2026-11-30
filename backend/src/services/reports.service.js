@@ -108,7 +108,8 @@ async function getDashboard(filters) {
   );
 
   const [pedidos] = await pool.execute(
-    `SELECT p.numero, p.fecha, u.nombre AS cliente, u.email, p.total
+    `SELECT p.numero, p.fecha, u.nombre AS cliente, u.email,
+            (SELECT SUM(dt.cantidad * dt.precio) FROM pedido_detalle dt WHERE dt.id_pedido = p.id_pedido) AS total
        FROM pedidos p
        JOIN usuarios u ON u.id_usuario = p.id_usuario
       WHERE p.id_pedido IN (SELECT DISTINCT p.id_pedido ${lineas})

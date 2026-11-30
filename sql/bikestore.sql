@@ -61,7 +61,8 @@ CREATE TABLE productos (
 
 -- RF-08..12: un pedido nace como carrito y se vuelve compra al pagar.
 -- Mientras estado = 'Carrito' es la lista que el cliente va armando (queda guardada en su cuenta, RF-08):
--- numero, direccion, ciudad, telefono, ultimos4 y total van en NULL porque todavía no se ha pagado.
+-- numero, direccion, ciudad y telefono van en NULL porque todavía no se ha pagado.
+-- El total NO se guarda: es un dato derivado, sale de SUM(cantidad * precio) en pedido_detalle.
 -- Al pagar (RF-09..12) se llenan esos campos, fecha pasa a ser la del pago y estado cambia a 'Pagado'.
 -- Cada cliente tiene como máximo UN pedido en estado 'Carrito' (lo controla el backend).
 -- Así Usuario -> Pedido -> Producto es un solo camino y el modelo E-R no tiene circuito cerrado.
@@ -74,11 +75,10 @@ CREATE TABLE pedidos (
     direccion VARCHAR(200) NULL,
     ciudad VARCHAR(100) NULL,
     telefono VARCHAR(30) NULL,
-    total DECIMAL(12,0) NULL,
     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario),
     -- si ya se pagó, los datos de la compra son obligatorios
     CHECK (estado = 'Carrito' OR (numero IS NOT NULL AND direccion IS NOT NULL AND ciudad IS NOT NULL
-           AND telefono IS NOT NULL AND total IS NOT NULL))
+           AND telefono IS NOT NULL))
 );
 
 -- Productos de cada pedido (o del carrito, si el pedido está en estado 'Carrito').

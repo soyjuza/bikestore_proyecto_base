@@ -11,7 +11,7 @@ const { texto } = require("../utils/validar");
 
 const SELECT_PEDIDOS = `
   SELECT p.id_pedido, p.numero, p.fecha, p.estado, u.nombre AS cliente, u.email,
-         p.direccion, p.ciudad, p.telefono, pg.ultimos4, p.total,
+         p.direccion, p.ciudad, p.telefono, pg.ultimos4,
          d.id_producto, pr.nombre, pr.categoria, d.precio, d.cantidad
     FROM pedidos p
     JOIN usuarios u ON u.id_usuario = p.id_usuario
@@ -19,7 +19,8 @@ const SELECT_PEDIDOS = `
     JOIN pedido_detalle d ON d.id_pedido = p.id_pedido
     JOIN productos pr ON pr.id_producto = d.id_producto`;
 
-// La consulta trae una fila por producto; aquí se arma un pedido con su lista de items
+// La consulta trae una fila por producto; aquí se arma un pedido con su lista de items.
+// El total no está guardado en la base: se calcula con cantidad × precio de cada item.
 function agrupar(rows) {
   const pedidos = new Map();
 
@@ -35,17 +36,19 @@ function agrupar(rows) {
         ciudad: row.ciudad,
         telefono: row.telefono,
         ultimos4: row.ultimos4,
-        total: Number(row.total),
+        total: 0,
         items: [],
       });
     }
-    pedidos.get(row.id_pedido).items.push({
+    const pedido = pedidos.get(row.id_pedido);
+    pedido.items.push({
       id_producto: row.id_producto,
       nombre: row.nombre,
       categoria: row.categoria,
       precio: Number(row.precio),
       cantidad: row.cantidad,
     });
+    pedido.total += Number(row.precio) * row.cantidad;
   }
 
   return [...pedidos.values()];
@@ -121,7 +124,8 @@ async function createOrder(idUsuario, data) {
       }
     }
 
-    // El precio se toma de la tabla productos en este momento, nunca de lo que envía el navegador
+    // El precio se toma de la tabla productos en este momento, nunca de lo que envía el navegador.
+    // Este total solo se usa para el monto del pago; en pedidos no se guarda.
     for (const l of activas) {
       total += Number(l.precio) * l.cantidad;
     }
@@ -157,9 +161,9 @@ async function createOrder(idUsuario, data) {
     await conn.execute(
       `UPDATE pedidos
           SET estado = 'Pagado', fecha = NOW(), numero = ?, direccion = ?, ciudad = ?,
-              telefono = ?, total = ?
+              telefono = ?
         WHERE id_pedido = ?`,
-      [numero, direccion, ciudad, telefono, total, idPedido],
+      [numero, direccion, ciudad, telefono, idPedido],
     );
 
     // del número de cuenta solo se guardan los últimos 4 dígitos
