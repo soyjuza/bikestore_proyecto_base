@@ -25,6 +25,21 @@ export default function PaymentAnimation({ result, onFinished }) {
         return () => cancelAnimationFrame(id);
     }, []);
 
+    // mientras se procesa el pago la página de atrás no se mueve: se deja fija donde estaba
+    // y al terminar vuelve al mismo punto. Se guarda el espacio de la barra de scroll para que nada salte
+    useEffect(() => {
+        const body = document.body;
+        const y = window.scrollY;
+        const barra = window.innerWidth - document.documentElement.clientWidth;
+        const antes = body.getAttribute('style') || '';
+        Object.assign(body.style, { position: 'fixed', top: `-${y}px`, left: '0', right: '0', overflow: 'hidden' });
+        if (barra > 0) body.style.paddingRight = `${barra}px`;
+        return () => {
+            body.setAttribute('style', antes);
+            window.scrollTo({ top: y, behavior: 'instant' });
+        };
+    }, []);
+
     function close() {
         setTimeout(() => {
             setShown(false);

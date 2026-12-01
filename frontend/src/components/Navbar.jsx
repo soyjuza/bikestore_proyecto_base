@@ -58,7 +58,7 @@ export default function Navbar({ ontop }) {
                         {user ? (
                             <>
                                 <Link className="hello" to="/cuenta">
-                                    Hola, {firstName(user.nombre)}
+                                    <span className="hname" title={user.nombre}>Hola, {firstName(user.nombre)}</span>
                                     {isAdmin && <span className="role">Admin</span>}
                                 </Link>
                                 <button className="btn btn-outline btn-sm" onClick={logout}>Cerrar sesión</button>

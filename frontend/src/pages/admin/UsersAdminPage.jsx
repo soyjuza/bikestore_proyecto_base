@@ -103,7 +103,7 @@ export default function UsersAdminPage() {
                                         <td className="first" data-l="Usuario">
                                             <div className="who">
                                                 <span className="avatar" style={{ '--hue': tono(u.nombre) }}>{initials(u.nombre)}</span>
-                                                <div><b>{u.nombre}{isMe && ' (tú)'}</b><small>{u.email}</small></div>
+                                                <div title={`${u.nombre}\n${u.email}`}><b>{u.nombre}{isMe && ' (tú)'}</b><small>{u.email}</small></div>
                                             </div>
                                         </td>
                                         <td data-l="Registro">{dateCO(u.created_at)}</td>
