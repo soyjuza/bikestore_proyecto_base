@@ -8,6 +8,7 @@ const authRoutes = require("./routes/auth.routes");
 const productsRoutes = require("./routes/products.routes");
 const cartRoutes = require("./routes/cart.routes");
 const ordersRoutes = require("./routes/orders.routes");
+const addressesRoutes = require("./routes/addresses.routes");
 const usersRoutes = require("./routes/users.routes");
 const reportsRoutes = require("./routes/reports.routes");
 const errorHandler = require("./middlewares/error.middleware");
@@ -47,6 +48,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/products", productsRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", ordersRoutes);
+app.use("/api/addresses", addressesRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/reports", reportsRoutes);
 

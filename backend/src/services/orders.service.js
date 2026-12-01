@@ -1,6 +1,7 @@
 const pool = require("../config/db");
 const AppError = require("../utils/AppError");
 const { texto } = require("../utils/validar");
+const { getAddress } = require("./addresses.service");
 
 /* RF-09..12: pedido con número único y pago simulado.
    Los pagos van en su propia tabla (un pedido puede tener varios intentos);
@@ -54,32 +55,51 @@ function agrupar(rows) {
   return [...pedidos.values()];
 }
 
-function validarEnvio(data) {
-  const direccion = texto(data.direccion);
-  const ciudad = texto(data.ciudad);
-  const telefono = texto(data.telefono);
-  const cuenta = typeof data.numeroCuenta === "string" ? data.numeroCuenta.replace(/[\s-]/g, "") : "";
+// La tarjeta sirve hasta el último día del mes que trae impreso (08/29 vence al terminar agosto de 2029)
+function tarjetaVencida(mes, anio, hoy = new Date()) {
+  const finDelMes = new Date(2000 + anio, mes, 1);
+  return finDelMes <= hoy;
+}
 
-  if (!direccion || !ciudad || !telefono || !cuenta) {
+function validarPago(data) {
+  const cuenta = typeof data.numeroCuenta === "string" ? data.numeroCuenta.replace(/[\s-]/g, "") : "";
+  const vence = texto(data.vence);
+
+  if (!cuenta || !vence || data.id_direccion === undefined || data.id_direccion === null || data.id_direccion === "") {
     throw new AppError("Faltan datos de pago o de envío. Complete los campos marcados.", 400);
   }
   if (!/^\d{12,19}$/.test(cuenta)) {
     throw new AppError("El número de tarjeta o cuenta debe tener entre 12 y 19 dígitos.", 400);
   }
-  if (telefono.length > 30 || telefono.replace(/\D/g, "").length < 7) {
-    throw new AppError("Escriba un número de celular válido.", 400);
+  const fecha = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(vence);
+  if (!fecha) {
+    throw new AppError("Escriba el vencimiento con el formato MM/AA, por ejemplo 08/29.", 400);
   }
-  if (direccion.length > 200 || ciudad.length > 100) {
-    throw new AppError("La dirección o la ciudad son demasiado largas.", 400);
+  if (tarjetaVencida(Number(fecha[1]), Number(fecha[2]))) {
+    throw new AppError("La tarjeta está vencida. Revise la fecha o use otra.", 400);
   }
 
-  return { direccion, ciudad, telefono, cuenta };
+  return { cuenta, idDireccion: data.id_direccion };
+}
+
+// La dirección tiene que ser una de las guardadas por el mismo cliente.
+// En el pedido queda una copia: si después la cambia o la borra, el pedido sigue diciendo a dónde se envió.
+async function direccionDelPedido(idUsuario, idDireccion) {
+  try {
+    return await getAddress(idUsuario, idDireccion);
+  } catch (error) {
+    if (error.status === 404) {
+      throw new AppError("Elija una de sus direcciones de envío guardadas.", 400);
+    }
+    throw error;
+  }
 }
 
 // Convierte el carrito del cliente en una compra. Todo va en una transacción:
 // si algo falla (sin existencias, pago rechazado) no se cambia nada.
 async function createOrder(idUsuario, data) {
-  const { direccion, ciudad, telefono, cuenta } = validarEnvio(data);
+  const { cuenta, idDireccion } = validarPago(data);
+  const envio = await direccionDelPedido(idUsuario, idDireccion);
   const conn = await pool.getConnection();
   let numero;
   let idPedido;
@@ -163,7 +183,7 @@ async function createOrder(idUsuario, data) {
           SET estado = 'Pagado', fecha = NOW(), numero = ?, direccion = ?, ciudad = ?,
               telefono = ?
         WHERE id_pedido = ?`,
-      [numero, direccion, ciudad, telefono, idPedido],
+      [numero, envio.linea, envio.ciudad, envio.telefono, idPedido],
     );
 
     // del número de cuenta solo se guardan los últimos 4 dígitos

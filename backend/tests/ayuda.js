@@ -93,6 +93,16 @@ async function usuarioConSesion(datos) {
   return { id, token };
 }
 
+// Le guarda una dirección de envío (Palmira) y devuelve su id
+async function crearDireccion(idUsuario, telefono = "3104567890") {
+  const [result] = await pool.execute(
+    `INSERT INTO direcciones (id_usuario, id_municipio, barrio, tipo_via, numero_via, numero_cruce, numero_placa, telefono)
+     VALUES (?, '76520', 'Zamorano', 'Calle', '30', '28', '14', ?)`,
+    [idUsuario, telefono],
+  );
+  return result.insertId;
+}
+
 function bearer(token) {
   return { Authorization: `Bearer ${token}` };
 }
@@ -101,4 +111,4 @@ async function cerrar() {
   await pool.end();
 }
 
-module.exports = { app, pool, request, correos, tokenDelCorreo, esperarCorreo, reiniciarBD, crearUsuario, iniciarSesion, usuarioConSesion, bearer, cerrar };
+module.exports = { app, pool, request, correos, tokenDelCorreo, esperarCorreo, reiniciarBD, crearUsuario, iniciarSesion, usuarioConSesion, crearDireccion, bearer, cerrar };

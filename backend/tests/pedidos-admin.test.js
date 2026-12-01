@@ -1,9 +1,10 @@
 // Pedidos en el panel del administrador: listado y estado del envío
 const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
-const { app, request, reiniciarBD, usuarioConSesion, bearer, cerrar } = require("./ayuda");
+const { app, request, reiniciarBD, usuarioConSesion, crearDireccion, bearer, cerrar } = require("./ayuda");
 
-const ENVIO = { direccion: "Calle 30 # 28-14", ciudad: "Palmira", telefono: "3104567890", numeroCuenta: "4111 1111 1111 1234" };
+const PAGO = { numeroCuenta: "4111 1111 1111 1234", vence: "12/35" };
+const envio = (usuario, datos = {}) => ({ id_direccion: usuario.direccion, ...PAGO, ...datos });
 
 let admin;
 let ana;
@@ -16,9 +17,10 @@ before(async () => {
   await reiniciarBD();
   admin = await usuarioConSesion({ nombre: "Admin Tienda", email: "admin@bikestore.co", rol: "admin" });
   ana = await usuarioConSesion({ nombre: "Ana Restrepo", email: "ana@correo.com" });
+  ana.direccion = await crearDireccion(ana.id);
 
   await request(app).put("/api/cart").set(bearer(ana.token)).send({ items: [{ id_producto: 10, cantidad: 1 }] });
-  const res = await request(app).post("/api/orders").set(bearer(ana.token)).send(ENVIO);
+  const res = await request(app).post("/api/orders").set(bearer(ana.token)).send(envio(ana));
   numero = res.body.data.numero;
 });
 

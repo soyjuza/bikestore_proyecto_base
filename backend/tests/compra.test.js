@@ -1,21 +1,25 @@
 // Carrito guardado en la cuenta (RF-05 a RF-08) y pedido con pago simulado (RF-09 a RF-12)
 const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
-const { app, pool, request, reiniciarBD, usuarioConSesion, bearer, cerrar } = require("./ayuda");
+const { app, pool, request, reiniciarBD, usuarioConSesion, crearDireccion, bearer, cerrar } = require("./ayuda");
 
-const ENVIO = { direccion: "Calle 30 # 28-14", ciudad: "Palmira", telefono: "3104567890", numeroCuenta: "4111 1111 1111 1234" };
+const PAGO = { numeroCuenta: "4111 1111 1111 1234", vence: "12/35" };
 
 let ana;
 let luis;
 
 const guardar = (usuario, items) => request(app).put("/api/cart").set(bearer(usuario.token)).send({ items });
-const pagar = (usuario, datos = ENVIO) => request(app).post("/api/orders").set(bearer(usuario.token)).send(datos);
+// se paga con la dirección guardada del cliente, salvo que la prueba mande otra
+const pagar = (usuario, datos = {}) =>
+  request(app).post("/api/orders").set(bearer(usuario.token)).send({ id_direccion: usuario.direccion, ...PAGO, ...datos });
 const stockDe = async (id) => (await pool.execute("SELECT stock FROM productos WHERE id_producto = ?", [id]))[0][0].stock;
 
 before(async () => {
   await reiniciarBD();
   ana = await usuarioConSesion({ nombre: "Ana Restrepo", email: "ana@correo.com" });
   luis = await usuarioConSesion({ nombre: "Luis Vargas", email: "luis@correo.com" });
+  ana.direccion = await crearDireccion(ana.id);
+  luis.direccion = await crearDireccion(luis.id, "3157654321");
 });
 
 after(cerrar);
@@ -97,15 +101,34 @@ describe("Pedido y pago simulado", () => {
   test("valida los datos de envío y de la cuenta", async () => {
     await guardar(ana, [{ id_producto: 10, cantidad: 2 }, { id_producto: 16, cantidad: 1 }]);
 
-    assert.equal((await pagar(ana, { ...ENVIO, direccion: "" })).status, 400);
-    assert.equal((await pagar(ana, { ...ENVIO, numeroCuenta: "12345" })).status, 400);
-    assert.equal((await pagar(ana, { ...ENVIO, numeroCuenta: "4111-1111-abcd-1234" })).status, 400);
-    assert.equal((await pagar(ana, { ...ENVIO, telefono: "123" })).status, 400);
+    assert.equal((await pagar(ana, { id_direccion: undefined })).status, 400);
+    assert.equal((await pagar(ana, { numeroCuenta: "12345" })).status, 400);
+    assert.equal((await pagar(ana, { numeroCuenta: "4111-1111-abcd-1234" })).status, 400);
+  });
+
+  test("no acepta una tarjeta vencida ni un vencimiento mal escrito", async () => {
+    const antes = await stockDe(10);
+
+    const vencida = await pagar(ana, { vence: "01/24" });
+    assert.equal(vencida.status, 400);
+    assert.match(vencida.body.message, /vencida/);
+    assert.equal((await pagar(ana, { vence: "0124" })).status, 400);
+    assert.equal((await pagar(ana, { vence: "13/30" })).status, 400);
+    assert.equal((await pagar(ana, { vence: undefined })).status, 400);
+    assert.equal(await stockDe(10), antes);
+  });
+
+  test("solo se paga con una dirección guardada del mismo cliente", async () => {
+    const ajena = await pagar(ana, { id_direccion: luis.direccion });
+    assert.equal(ajena.status, 400);
+    assert.equal(ajena.body.message, "Elija una de sus direcciones de envío guardadas.");
+    assert.equal((await pagar(ana, { id_direccion: 99999 })).status, 400);
+    assert.equal((await pagar(ana, { id_direccion: "abc" })).status, 400);
   });
 
   test("pago rechazado: no se crea el pedido ni se descuentan existencias, pero queda el intento", async () => {
     const antes = await stockDe(10);
-    const res = await pagar(ana, { ...ENVIO, numeroCuenta: "4111111111110000" });
+    const res = await pagar(ana, { numeroCuenta: "4111111111110000" });
 
     assert.equal(res.status, 402);
     assert.equal(res.body.message, "La pasarela rechazó el pago. Revise los datos de la cuenta o use otra.");
@@ -127,6 +150,9 @@ describe("Pedido y pago simulado", () => {
     assert.equal(pedido.cliente, "Ana Restrepo");
     assert.equal(pedido.total, 2 * 100000 + 69000);
     assert.equal(pedido.ultimos4, "1234");
+    assert.equal(pedido.direccion, "Calle 30 # 28-14, barrio Zamorano");
+    assert.equal(pedido.ciudad, "Palmira, Valle del Cauca");
+    assert.equal(pedido.telefono, "3104567890");
     assert.deepEqual(pedido.items.map((i) => [i.id_producto, i.precio, i.cantidad]), [[10, 100000, 2], [16, 69000, 1]]);
   });
 
@@ -151,6 +177,17 @@ describe("Pedido y pago simulado", () => {
       [numero],
     );
     assert.deepEqual(pagos.map((p) => p.estado), ["Rechazado", "Aprobado"]);
+  });
+
+  test("si el cliente cambia o borra la dirección, el pedido conserva la copia", async () => {
+    await pool.execute("UPDATE direcciones SET barrio = 'Otro barrio' WHERE id_direccion = ?", [ana.direccion]);
+    let res = await request(app).get(`/api/orders/mine/${numero}`).set(bearer(ana.token));
+    assert.equal(res.body.data.direccion, "Calle 30 # 28-14, barrio Zamorano");
+
+    await pool.execute("DELETE FROM direcciones WHERE id_direccion = ?", [ana.direccion]);
+    res = await request(app).get(`/api/orders/mine/${numero}`).set(bearer(ana.token));
+    assert.equal(res.body.data.ciudad, "Palmira, Valle del Cauca");
+    ana.direccion = await crearDireccion(ana.id);
   });
 
   test("el pedido guarda el precio del día de la compra aunque después cambie", async () => {

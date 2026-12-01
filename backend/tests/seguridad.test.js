@@ -4,7 +4,7 @@ const path = require("path");
 const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
-const { app, pool, request, correos, tokenDelCorreo, reiniciarBD, usuarioConSesion, iniciarSesion, bearer, cerrar } = require("./ayuda");
+const { app, pool, request, correos, tokenDelCorreo, reiniciarBD, usuarioConSesion, crearDireccion, iniciarSesion, bearer, cerrar } = require("./ayuda");
 
 const UPLOADS = path.join(__dirname, "..", "uploads", "productos");
 const PNG = Buffer.from(
@@ -12,7 +12,8 @@ const PNG = Buffer.from(
   "base64",
 );
 const PRODUCTO = { nombre: "Timbre", descripcion: "Timbre de aluminio.", categoria: "accesorios", precio: "15000", stock: "5" };
-const ENVIO = { direccion: "Calle 30 # 28-14", ciudad: "Palmira", telefono: "3104567890", numeroCuenta: "4111111111111234" };
+const PAGO = { numeroCuenta: "4111111111111234", vence: "12/35" };
+const envio = (usuario, datos = {}) => ({ id_direccion: usuario.direccion, ...PAGO, ...datos });
 
 let admin;
 let ana;
@@ -25,7 +26,9 @@ before(async () => {
   await reiniciarBD();
   admin = await usuarioConSesion({ nombre: "Admin Tienda", email: "admin@bikestore.co", rol: "admin" });
   ana = await usuarioConSesion({ nombre: "Ana Restrepo", email: "ana@correo.com" });
+  ana.direccion = await crearDireccion(ana.id);
   luis = await usuarioConSesion({ nombre: "Luis Vargas", email: "luis@correo.com" });
+  luis.direccion = await crearDireccion(luis.id);
   archivosAntes = archivosSubidos();
 });
 
@@ -98,7 +101,7 @@ describe("Control de acceso por rol", () => {
 
   test("un cliente no puede ver el pedido de otro aunque sepa el número", async () => {
     await request(app).put("/api/cart").set(bearer(luis.token)).send({ items: [{ id_producto: 12, cantidad: 1 }] });
-    const pedido = await request(app).post("/api/orders").set(bearer(luis.token)).send(ENVIO);
+    const pedido = await request(app).post("/api/orders").set(bearer(luis.token)).send(envio(luis));
     assert.equal(pedido.status, 201);
 
     const ajeno = await request(app).get(`/api/orders/mine/${pedido.body.data.numero}`).set(bearer(ana.token));
@@ -253,7 +256,7 @@ describe("Inyección y datos mal formados", () => {
       const recuperar = await request(app).post("/api/auth/recover").send({ email: raro });
       const cambiar = await request(app).post("/api/auth/reset").send({ token: raro, password: raro });
       const clave = await request(app).put("/api/users/me/password").set(bearer(ana.token)).send({ actual: raro, nueva: raro });
-      const pago = await request(app).post("/api/orders").set(bearer(ana.token)).send({ ...ENVIO, numeroCuenta: raro });
+      const pago = await request(app).post("/api/orders").set(bearer(ana.token)).send(envio(ana, { numeroCuenta: raro }));
 
       for (const res of [login, registro, recuperar, cambiar, clave, pago]) {
         assert.ok(res.status >= 400 && res.status < 500, `${JSON.stringify(raro)} -> ${res.status}`);
@@ -429,7 +432,7 @@ describe("Reglas de la compra que no se pueden saltar", () => {
     await request(app).put("/api/cart").set(bearer(ana.token))
       .send({ items: [{ id_producto: 4, cantidad: 1, precio: 1, total: 1 }] });
 
-    const res = await request(app).post("/api/orders").set(bearer(ana.token)).send({ ...ENVIO, total: 1, precio: 1, estado: "Entregado" });
+    const res = await request(app).post("/api/orders").set(bearer(ana.token)).send(envio(ana, { total: 1, precio: 1, estado: "Entregado" }));
     assert.equal(res.status, 201);
     assert.equal(res.body.data.total, 5999000);
     assert.equal(res.body.data.estado, "Pagado");
