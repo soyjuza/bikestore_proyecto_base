@@ -17,6 +17,7 @@ import AccountLayout from './pages/account/AccountLayout';
 import MyOrdersPage from './pages/account/MyOrdersPage';
 import OrderDetailPage from './pages/account/OrderDetailPage';
 import ProfilePage from './pages/account/ProfilePage';
+import AddressesPage from './pages/account/AddressesPage';
 import ChangePasswordPage from './pages/account/ChangePasswordPage';
 import AdminLayout from './pages/admin/AdminLayout';
 import DashboardPage from './pages/admin/DashboardPage';
@@ -51,6 +52,7 @@ export default function App() {
                                     <Route path="/cuenta" element={<AccountLayout />}>
                                         <Route index element={<MyOrdersPage />} />
                                         <Route path="pedido/:numero" element={<OrderDetailPage />} />
+                                        <Route path="direcciones" element={<AddressesPage />} />
                                         <Route path="datos" element={<ProfilePage />} />
                                         <Route path="clave" element={<ChangePasswordPage />} />
                                     </Route>

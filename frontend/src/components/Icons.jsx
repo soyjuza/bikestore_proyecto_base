@@ -9,6 +9,15 @@ export function IconBag({ size = 20 }) {
     );
 }
 
+export function IconPin({ size = 20 }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 17.5s5.5-5 5.5-9.3a5.5 5.5 0 0 0-11 0c0 4.3 5.5 9.3 5.5 9.3Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            <circle cx="10" cy="8.2" r="2" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+    );
+}
+
 export function IconMenu() {
     return (
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">

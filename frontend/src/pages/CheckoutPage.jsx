@@ -1,11 +1,14 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useCart } from '../hooks/useCart';
 import PaymentAnimation from '../components/PaymentAnimation';
+import AddressForm from '../components/AddressForm';
 import { Breadcrumbs, EmptyState, Field, Message } from '../components/ui';
 import { IconOk } from '../components/Icons';
 import { createOrder } from '../services/orders.service';
+import { createAddress, getAddresses } from '../services/addresses.service';
+import { EMPTY_DIRECCION, MAX_DIRECCIONES, datosDireccion, validarDireccion } from '../utils/direccion';
 import { dateCO, money } from '../utils/format';
 
 const STEPS = [['resumen', 'Resumen'], ['datos', 'Pago y envío'], ['ok', 'Confirmación']];
@@ -27,17 +30,23 @@ function Flow({ step }) {
     );
 }
 
-const EMPTY_FORM = { titular: '', numero: '', vence: '', cvv: '', direccion: '', ciudad: '', telefono: '' };
+const EMPTY_FORM = { titular: '', numero: '', vence: '', cvv: '' };
 
 function validate(f) {
     const empty = Object.keys(f).filter((k) => !f[k].trim());
     if (empty.length) return ['Faltan datos de pago o de envío. Complete los campos marcados.', empty];
     const num = f.numero.replace(/\D/g, '');
     if (num.length < 12 || num.length > 19) return ['El número de tarjeta o cuenta debe tener entre 12 y 19 dígitos.', ['numero']];
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(f.vence.trim())) return ['Escriba el vencimiento con el formato MM/AA, por ejemplo 08/29.', ['vence']];
+    const fecha = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(f.vence.trim());
+    if (!fecha) return ['Escriba el vencimiento con el formato MM/AA, por ejemplo 08/29.', ['vence']];
+    if (vencida(Number(fecha[1]), Number(fecha[2]))) return ['La tarjeta está vencida. Revise la fecha o use otra.', ['vence']];
     if (!/^\d{3,4}$/.test(f.cvv.trim())) return ['El código de seguridad tiene 3 o 4 dígitos.', ['cvv']];
-    if (f.telefono.replace(/\D/g, '').length < 7) return ['Escriba un número de celular válido.', ['telefono']];
     return null;
+}
+
+// la tarjeta sirve hasta el último día del mes impreso
+function vencida(mes, anio) {
+    return new Date(2000 + anio, mes, 1) <= new Date();
 }
 
 // RF-09..12: resumen, pago simulado, número único de pedido y confirmación
@@ -51,8 +60,26 @@ export default function CheckoutPage() {
     const [paying, setPaying] = useState(false);
     const [payResult, setPayResult] = useState(null);
     const [order, setOrder] = useState(null);
+    // direcciones guardadas: se elige una o se agrega una nueva, que queda guardada para las próximas compras
+    const [addresses, setAddresses] = useState(null);
+    const [addressId, setAddressId] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [newAddress, setNewAddress] = useState(EMPTY_DIRECCION);
     const outcome = useRef(null);
     const formRef = useRef(null);
+
+    useEffect(() => {
+        getAddresses()
+            .then((list) => {
+                setAddresses(list);
+                setAddressId(list[0]?.id_direccion ?? null);
+                setAdding(!list.length);
+            })
+            .catch(() => {
+                setAddresses([]);
+                setAdding(true);
+            });
+    }, []);
 
     function change(e) {
         setForm({ ...form, [e.target.name]: e.target.value });
@@ -68,15 +95,32 @@ export default function CheckoutPage() {
     async function pay(e) {
         e.preventDefault();
         if (paying) return;
-        const problem = validate(form);
+        const problem = validate(form) || (adding ? validarDireccion(newAddress) : null);
         if (problem) return fail(...problem);
+        if (!adding && !addressId) return fail('Elija la dirección de envío.', []);
+
+        // la dirección nueva se guarda en la cuenta antes de pagar
+        let idDireccion = addressId;
+        if (adding) {
+            try {
+                const saved = await createAddress(datosDireccion(newAddress));
+                setAddresses([...addresses, saved]);
+                setAddressId(saved.id_direccion);
+                setAdding(false);
+                setNewAddress(EMPTY_DIRECCION);
+                idDireccion = saved.id_direccion;
+            } catch (err) {
+                return fail(err.message, []);
+            }
+        }
+
         setError('');
         setInvalid([]);
         setPaying(true);
         setPayResult(null);
 
         const [result] = await Promise.allSettled([
-            createOrder({ direccion: form.direccion.trim(), ciudad: form.ciudad.trim(), telefono: form.telefono.trim(), numeroCuenta: form.numero }),
+            createOrder({ id_direccion: idDireccion, numeroCuenta: form.numero, vence: form.vence.trim() }),
             new Promise((r) => setTimeout(r, MIN_ANIMATION))
         ]);
         outcome.current = result;
@@ -214,11 +258,37 @@ export default function CheckoutPage() {
                     </fieldset>
                     <fieldset>
                         <legend className="fs-title">Dirección de envío</legend>
-                        {f('direccion', 'Dirección', { autoComplete: 'street-address', placeholder: 'Calle 30 # 28-14' })}
-                        <div className="two">
-                            {f('ciudad', 'Ciudad', { autoComplete: 'address-level2' })}
-                            {f('telefono', 'Celular', { type: 'tel', autoComplete: 'tel', inputMode: 'tel' })}
-                        </div>
+                        {addresses === null && <p className="meta">Cargando tus direcciones</p>}
+                        {addresses?.length > 0 && (
+                            <div className="dirs" role="radiogroup" aria-label="Elija a dónde enviar el pedido">
+                                {addresses.map((d) => (
+                                    <label className="dir" key={d.id_direccion}>
+                                        <input type="radio" name="id_direccion" value={d.id_direccion}
+                                            checked={!adding && addressId === d.id_direccion}
+                                            onChange={() => { setAddressId(d.id_direccion); setAdding(false); }} />
+                                        <div>
+                                            <b>{d.linea}</b>
+                                            <small>{d.ciudad}</small>
+                                            <small>Celular {d.telefono}</small>
+                                        </div>
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                        {addresses !== null && (adding ? (
+                            <div className="dirnew">
+                                <h3>{addresses.length ? 'Dirección nueva' : 'Agrega tu dirección de envío'}</h3>
+                                <AddressForm value={newAddress} onChange={setNewAddress} invalid={invalid} idPrefix="y" />
+                                <p className="hint">Queda guardada en tu cuenta para tus próximas compras.</p>
+                                {addresses.length > 0 && (
+                                    <div><button type="button" className="linkbtn" onClick={() => { setAdding(false); setInvalid([]); setError(''); }}>Usar una dirección guardada</button></div>
+                                )}
+                            </div>
+                        ) : addresses.length < MAX_DIRECCIONES ? (
+                            <div><button type="button" className="linkbtn" onClick={() => setAdding(true)}>+ Agregar otra dirección</button></div>
+                        ) : (
+                            <p className="meta">Tienes {MAX_DIRECCIONES} direcciones guardadas, el máximo. Puedes borrar alguna en <Link to="/cuenta/direcciones">Mis direcciones</Link>.</p>
+                        ))}
                     </fieldset>
                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
                         <button type="button" className="linkbtn" onClick={() => setStep('resumen')}>Volver al resumen</button>

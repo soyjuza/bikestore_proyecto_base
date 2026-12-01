@@ -26,13 +26,13 @@ export default function AccountLayout() {
         load();
     }, [load, user.id_usuario]);
 
-    const links = [['/cuenta', 'Mis pedidos', orders?.length], ['/cuenta/datos', 'Mis datos'], ['/cuenta/clave', 'Contraseña']];
+    const links = [['/cuenta', 'Mis pedidos', orders?.length], ['/cuenta/direcciones', 'Mis direcciones'], ['/cuenta/datos', 'Mis datos'], ['/cuenta/clave', 'Contraseña']];
 
     return (
         <div className="view">
             <section className="wrap pagehead">
                 <Breadcrumbs items={[['/', 'Inicio'], ['/cuenta', 'Mi cuenta']]} />
-                <h1 className="h1">Hola, {firstName(user.nombre)}</h1>
+                <h1 className="h1 hi" title={user.nombre}>Hola, {firstName(user.nombre)}</h1>
                 <p className="lead">{user.email}{user.created_at ? `, cliente desde ${dateCO(user.created_at)}` : ''}.</p>
             </section>
             <section className="wrap acc">

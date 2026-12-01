@@ -6,6 +6,7 @@ import { WEAK_PASSWORD, isStrongPassword } from '../../utils/password';
 import { SEED_PRODUCTOS, SEED_USUARIOS } from '../../data/seed';
 import { getUser } from '../../utils/storage';
 import { EMAIL_RE, isoDate, today } from '../../utils/format';
+import { MAX_DIRECCIONES, TIPOS_VIA, ciudadDireccion, lineaDireccion, municipio, validarDireccion } from '../../utils/direccion';
 
 const KEY = 'bikestore-demo-v1';
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -87,6 +88,8 @@ function fresh() {
         pedidos,
         carritos: {},
         recuperaciones: {},
+        direcciones: [],
+        seqDireccion: 0,
         seqPedido: pedidos.length
     };
 }
@@ -98,6 +101,8 @@ try {
     DB = null;
 }
 if (!DB || !DB.productos || !DB.usuarios) DB = fresh();
+// datos guardados antes de que existieran las direcciones
+if (!DB.direcciones) Object.assign(DB, { direcciones: [], seqDireccion: 0 });
 // datos guardados antes de que existiera el estado del envío
 if (DB.pedidos.some((o) => !o.estado)) conEstado(DB.pedidos.sort((a, b) => (a.numero < b.numero ? -1 : 1)));
 
@@ -283,10 +288,81 @@ export async function saveCart(items) {
     return clone(DB.carritos[u.id_usuario]);
 }
 
+/* ---------------- direcciones de envío (máximo 5 por cliente) ---------------- */
+function conTexto(d) {
+    const m = municipio(d.id_municipio);
+    const full = { ...d, municipio: m.nombre, departamento: m.departamento, id_departamento: m.id_departamento };
+    return { ...full, linea: lineaDireccion(full), ciudad: ciudadDireccion(full) };
+}
+
+function limpiarDireccion(data) {
+    const m = municipio(String(data.id_municipio || ''));
+    const d = { ...data, id_departamento: m?.id_departamento || '' };
+    for (const k of ['barrio', 'numero_via', 'numero_cruce', 'numero_placa', 'complemento', 'descripcion', 'telefono']) d[k] = String(d[k] || '').trim();
+    const problema = validarDireccion(d);
+    if (problema) throw new MockError(problema[0]);
+    if (!m) throw new MockError('Elija el departamento y el municipio de la lista.');
+    if (!TIPOS_VIA.includes(d.tipo_via)) throw new MockError('Elija el tipo de vía de la lista.');
+    return {
+        id_municipio: m.id, barrio: d.barrio.replace(/\s+/g, ' '), tipo_via: d.tipo_via,
+        numero_via: d.numero_via.replace(/\s+/g, ' ').toUpperCase(), numero_cruce: d.numero_cruce.replace(/\s+/g, ' ').toUpperCase(),
+        numero_placa: d.numero_placa.toUpperCase(), complemento: d.complemento || null, descripcion: d.descripcion || null,
+        telefono: d.telefono.replace(/[\s-]/g, '')
+    };
+}
+
+function miDireccion(u, id) {
+    const d = DB.direcciones.find((x) => x.id_direccion === Number(id) && x.id_usuario === u.id_usuario);
+    if (!d) throw new MockError('Dirección no encontrada', 404);
+    return d;
+}
+
+export async function listAddresses() {
+    await wait(60);
+    const u = currentUser();
+    return DB.direcciones.filter((d) => d.id_usuario === u.id_usuario).map(conTexto);
+}
+
+export async function createAddress(data) {
+    await wait(120);
+    const u = currentUser();
+    const limpio = limpiarDireccion(data);
+    if (DB.direcciones.filter((d) => d.id_usuario === u.id_usuario).length >= MAX_DIRECCIONES) {
+        throw new MockError(`Ya tienes ${MAX_DIRECCIONES} direcciones guardadas. Borra una para agregar otra.`, 409);
+    }
+    DB.seqDireccion += 1;
+    const d = { id_direccion: DB.seqDireccion, id_usuario: u.id_usuario, ...limpio };
+    DB.direcciones.push(d);
+    save();
+    return conTexto(d);
+}
+
+export async function updateAddress(id, data) {
+    await wait(120);
+    const d = miDireccion(currentUser(), id);
+    Object.assign(d, limpiarDireccion(data));
+    save();
+    return conTexto(d);
+}
+
+export async function deleteAddress(id) {
+    await wait(80);
+    const u = currentUser();
+    miDireccion(u, id);
+    DB.direcciones = DB.direcciones.filter((d) => d.id_direccion !== Number(id));
+    save();
+}
+
 /* ---------------- pedidos y pago simulado (RF-09 a RF-12) ---------------- */
-export async function createOrder({ direccion, ciudad, telefono, numeroCuenta }) {
+export async function createOrder({ id_direccion, numeroCuenta }) {
     await wait(300);
     const u = currentUser();
+    let envio;
+    try {
+        envio = conTexto(miDireccion(u, id_direccion));
+    } catch {
+        throw new MockError('Elija una de sus direcciones de envío guardadas.');
+    }
     const items = (DB.carritos[u.id_usuario] || [])
         .map((i) => ({ i, p: findProduct(i.id_producto) }))
         .filter((x) => x.p && x.p.activo);
@@ -312,9 +388,9 @@ export async function createOrder({ direccion, ciudad, telefono, numeroCuenta })
         email: u.email,
         items: lineas,
         total: lineas.reduce((s, l) => s + l.precio * l.cantidad, 0),
-        direccion,
-        ciudad,
-        telefono,
+        direccion: envio.linea,
+        ciudad: envio.ciudad,
+        telefono: envio.telefono,
         ultimos4: num.slice(-4),
         estado: 'Pagado'
     };
