@@ -5,6 +5,8 @@ const multer = require('multer');
 const AppError = require('../utils/AppError');
 
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads', 'productos');
+// en el hosting la carpeta es un disco aparte que empieza vacío
+require('fs').mkdirSync(UPLOAD_DIR, { recursive: true });
 const MAX_SIZE = 2 * 1024 * 1024;
 
 // la extensión la pone el servidor según el tipo, no se usa la que trae el archivo
