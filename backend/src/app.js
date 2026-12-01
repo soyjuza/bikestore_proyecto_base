@@ -16,6 +16,9 @@ const { limiteGeneral } = require("./middlewares/rateLimit.middleware");
 
 const app = express();
 
+// En producción la API va detrás del proxy del hosting: así el límite de intentos cuenta la IP real de cada visitante
+if (env.nodeEnv === "production") app.set("trust proxy", 1);
+
 // Cabeceras de seguridad. Las imágenes de /uploads las pide el frontend desde otro puerto,
 // por eso se permite cargarlas desde otro origen.
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
