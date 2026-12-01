@@ -536,6 +536,12 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:16px}
 .ok-page .check{width:72px;height:72px;border-radius:50%;background:var(--green-soft);color:var(--green);display:grid;place-items:center;animation:pop .6s ease both}
 .ok-page .order{max-width:560px;width:100%;text-align:left;padding:26px;display:grid;gap:12px}
 .ordno{font-size:30px;font-weight:600;font-stretch:118%;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+/* la confirmación se ajusta al ancho de la pantalla y la dirección baja de línea aunque sea larga */
+.ok-page{grid-template-columns:minmax(0,1fr)}
+.ok-page .flow{justify-content:center}
+.order .kv span{min-width:0;overflow-wrap:anywhere}
+.order .kv.kvdir span{flex-shrink:0;white-space:nowrap}
+.order .kv.kvdir strong{white-space:normal;overflow-wrap:anywhere}
 
 /* =========================================================
    PANEL DEL ADMINISTRADOR

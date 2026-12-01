@@ -160,7 +160,7 @@ export default function CheckoutPage() {
                         ))}
                         <hr className="hr" />
                         <div className="kv"><span>Fecha</span><strong>{dateCO(order.fecha)}</strong></div>
-                        <div className="kv"><span>Envío a</span><strong>{order.direccion}, {order.ciudad}</strong></div>
+                        <div className="kv kvdir"><span>Envío a</span><strong>{order.direccion}, {order.ciudad}</strong></div>
                         <div className="kv"><span>Pagado con</span><strong>Cuenta terminada en {order.ultimos4}</strong></div>
                         <div className="kv tot"><span>Total pagado</span><strong>{money(order.total)}</strong></div>
                     </div>
