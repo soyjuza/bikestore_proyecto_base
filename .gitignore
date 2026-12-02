@@ -5,6 +5,9 @@ dist/
 .env.development
 .env.production
 .env.*.local
+npm-debug.log*
+
+backend/uploads/productos/*
+!backend/uploads/productos/.gitkeep
 
 **/package-lock.json
-

@@ -7,9 +7,12 @@ async function start() {
 
   app.listen(env.port, () => {
     console.log(
-      `Laboratorio API CRUD ejecutándose en http://localhost:${env.port}`,
+      `BikeStore API ejecutándose en http://localhost:${env.port}`,
     );
   });
 }
 
-start();
+start().catch((error) => {
+  console.error("No se pudo iniciar el servidor:", error.message);
+  process.exit(1);
+});
