@@ -421,6 +421,26 @@ export async function getMyOrder(numero) {
     return clone(o);
 }
 
+// Equivale a PATCH /orders/mine/:numero/direccion: solo mientras el pedido siga en «Pagado»
+export async function changeOrderAddress(numero, id_direccion) {
+    await wait(120);
+    const u = currentUser();
+    const o = DB.pedidos.find((x) => x.numero === numero && x.id_usuario === u.id_usuario);
+    if (!o) throw new MockError('Pedido no encontrado', 404);
+    let envio;
+    try {
+        envio = conTexto(miDireccion(u, id_direccion));
+    } catch {
+        throw new MockError('Elija una de sus direcciones de envío guardadas.');
+    }
+    if (o.estado !== 'Pagado') {
+        throw new MockError(`El pedido ya está «${o.estado}». La dirección solo se puede cambiar antes de que empiecen a prepararlo.`, 409);
+    }
+    Object.assign(o, { direccion: envio.linea, ciudad: envio.ciudad, telefono: envio.telefono });
+    save();
+    return clone(o);
+}
+
 // Panel del admin: todos los pedidos (equivale a GET /orders?estado=&q=)
 export async function listAllOrders({ estado = 'todos', q = '' } = {}) {
     await wait(60);

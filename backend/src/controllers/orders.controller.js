@@ -27,6 +27,16 @@ async function getMine(req, res, next) {
     }
 }
 
+// El cliente cambia la dirección de su pedido mientras siga en «Pagado»
+async function changeAddress(req, res, next) {
+    try {
+        const data = await ordersService.changeOrderAddress(req.user.id_usuario, req.params.numero, req.body.id_direccion);
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
 // Panel del admin: todos los pedidos y cambio de estado del envío
 async function listAll(req, res, next) {
     try {
@@ -46,4 +56,4 @@ async function advance(req, res, next) {
     }
 }
 
-module.exports = { create, listMine, getMine, listAll, advance };
+module.exports = { create, listMine, getMine, changeAddress, listAll, advance };

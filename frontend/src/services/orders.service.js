@@ -18,6 +18,12 @@ export async function getMyOrder(numero) {
     return (await api(`/orders/mine/${encodeURIComponent(numero)}`)).data;
 }
 
+// Cambia a dónde se envía el pedido. Solo se puede mientras siga en «Pagado».
+export async function changeOrderAddress(numero, id_direccion) {
+    if (USE_MOCK) return mock.changeOrderAddress(numero, id_direccion);
+    return (await api(`/orders/mine/${encodeURIComponent(numero)}/direccion`, { method: 'PATCH', body: json({ id_direccion }) })).data;
+}
+
 // Panel del admin: todos los pedidos de la tienda, con filtro por estado y búsqueda
 export async function getAllOrders(filters = {}) {
     if (USE_MOCK) return mock.listAllOrders(filters);

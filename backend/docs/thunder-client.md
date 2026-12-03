@@ -69,6 +69,7 @@ El número tiene que pasar el algoritmo de Luhn (si no, responde 400). Para ver 
 
 - `GET /orders/mine` historial del cliente.
 - `GET /orders/mine/BS-2026-00001` un pedido.
+- `PATCH /orders/mine/BS-2026-00001/direccion` con `{ "id_direccion": 2 }` cambia a dónde se envía el pedido. Solo mientras siga en «Pagado»: si ya está en preparación responde 409, y si la dirección no es del cliente responde 400.
 
 Con el token del admin:
 

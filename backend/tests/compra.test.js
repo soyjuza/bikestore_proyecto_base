@@ -199,6 +199,30 @@ describe("Pedido y pago simulado", () => {
     ana.direccion = await crearDireccion(ana.id);
   });
 
+  test("el cliente puede cambiar la dirección del pedido solo mientras siga en «Pagado»", async () => {
+    const cambiar = (usuario, idDireccion) =>
+      request(app).patch(`/api/orders/mine/${numero}/direccion`).set(bearer(usuario.token)).send({ id_direccion: idDireccion });
+    const otra = await crearDireccion(ana.id, "3001112233");
+
+    let res = await cambiar(ana, otra);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.telefono, "3001112233");
+
+    // ni con la dirección de otro cliente, ni sobre el pedido de otro cliente
+    assert.equal((await cambiar(ana, luis.direccion)).status, 400);
+    assert.equal((await cambiar(luis, luis.direccion)).status, 404);
+    assert.equal((await cambiar(ana, undefined)).status, 400);
+
+    // cuando la tienda ya empezó a prepararlo, la dirección queda fija
+    await pool.execute("UPDATE pedidos SET estado = 'En preparación' WHERE numero = ?", [numero]);
+    res = await cambiar(ana, ana.direccion);
+    assert.equal(res.status, 409);
+    assert.match(res.body.message, /antes de que empiecen a prepararlo/);
+    const [[pedido]] = await pool.execute("SELECT telefono FROM pedidos WHERE numero = ?", [numero]);
+    assert.equal(pedido.telefono, "3001112233");
+    await pool.execute("UPDATE pedidos SET estado = 'Pagado' WHERE numero = ?", [numero]);
+  });
+
   test("el pedido guarda el precio del día de la compra aunque después cambie", async () => {
     await pool.execute("UPDATE productos SET precio = 250000 WHERE id_producto = 10");
     const res = await request(app).get(`/api/orders/mine/${numero}`).set(bearer(ana.token));

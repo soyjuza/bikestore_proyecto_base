@@ -245,6 +245,36 @@ async function getUserOrder(idUsuario, numero) {
   return agrupar(rows)[0];
 }
 
+// El cliente puede cambiar a dónde se envía su pedido mientras siga en «Pagado», es decir,
+// antes de que la tienda empiece a prepararlo (como en Mercado Libre antes de la guía de envío).
+// Se vuelve a copiar el texto de la dirección elegida: el pedido sigue sin llave foránea hacia
+// direcciones, así que no se forma ningún circuito y el historial no depende de la libreta.
+async function changeOrderAddress(idUsuario, numero, idDireccion) {
+  if (typeof numero !== "string" || !/^BS-\d{4}-\d{5,10}$/.test(numero)) {
+    throw new AppError("Pedido no encontrado", 404);
+  }
+  if (idDireccion === undefined || idDireccion === null || idDireccion === "") {
+    throw new AppError("Elija una de sus direcciones de envío guardadas.", 400);
+  }
+  const envio = await direccionDelPedido(idUsuario, idDireccion);
+
+  // el estado va en el WHERE: si el administrador lo pasa a preparación al mismo tiempo, el cambio no entra
+  const [result] = await pool.execute(
+    `UPDATE pedidos SET direccion = ?, ciudad = ?, telefono = ?
+      WHERE numero = ? AND id_usuario = ? AND estado = 'Pagado'`,
+    [envio.linea, envio.ciudad, envio.telefono, numero, idUsuario],
+  );
+
+  if (!result.affectedRows) {
+    const pedido = await getUserOrder(idUsuario, numero); // 404 si no existe o es de otro cliente
+    throw new AppError(
+      `El pedido ya está «${pedido.estado}». La dirección solo se puede cambiar antes de que empiecen a prepararlo.`,
+      409,
+    );
+  }
+
+  return getUserOrder(idUsuario, numero);
+}
 
 /* Estado del envío (lo cambia el administrador desde el panel).
    Solo se avanza de a un paso: Pagado -> En preparación -> Enviado -> Entregado.
@@ -325,4 +355,6 @@ async function advanceOrder(numero, estadoNuevo) {
   return getOrder(numero);
 }
 
-module.exports = { createOrder, listUserOrders, getUserOrder, listAllOrders, advanceOrder, ESTADOS_ENVIO };
+module.exports = {
+  createOrder, listUserOrders, getUserOrder, changeOrderAddress, listAllOrders, advanceOrder, ESTADOS_ENVIO,
+};
