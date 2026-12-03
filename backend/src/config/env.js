@@ -60,6 +60,13 @@ module.exports = {
     user: process.env.SMTP_USER,
     password: process.env.SMTP_PASSWORD,
     from: process.env.MAIL_FROM || "BikeStore <no-responder@bikestore.co>",
+    // Si hay clave de Brevo, el correo sale por su API (HTTPS) y no por SMTP.
+    // Hace falta en Railway porque allá el plan gratis bloquea los puertos SMTP.
+    brevoApiKey: process.env.BREVO_API_KEY,
+    // Dirección pública del backend, para que las imágenes del correo se vean desde internet
+    publicUrl:
+      process.env.PUBLIC_URL ||
+      (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : undefined),
   },
   admin: {
     name: process.env.ADMIN_NAME,

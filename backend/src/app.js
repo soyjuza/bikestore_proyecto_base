@@ -41,6 +41,12 @@ app.use(
   express.static(path.join(__dirname, "..", "uploads"), { dotfiles: "ignore", index: false }),
 );
 
+// Logo de los correos: cuando el correo sale por Brevo se enlaza desde aquí
+app.use(
+  "/correo",
+  express.static(path.join(__dirname, "..", "assets", "correo"), { dotfiles: "ignore", index: false }),
+);
+
 app.use("/api", limiteGeneral);
 
 app.get("/api/health", (req, res) => {
