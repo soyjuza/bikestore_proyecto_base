@@ -10,6 +10,7 @@ import { createOrder } from '../services/orders.service';
 import { createAddress, getAddresses } from '../services/addresses.service';
 import { EMPTY_DIRECCION, MAX_DIRECCIONES, datosDireccion, validarDireccion } from '../utils/direccion';
 import { dateCO, money } from '../utils/format';
+import { formatearTarjeta, pasaLuhn } from '../utils/tarjeta';
 
 const STEPS = [['resumen', 'Resumen'], ['datos', 'Pago y envío'], ['ok', 'Confirmación']];
 const MIN_ANIMATION = 3400; // la animación de pago dura al menos esto aunque la API responda antes
@@ -37,6 +38,7 @@ function validate(f) {
     if (empty.length) return ['Faltan datos de pago o de envío. Complete los campos marcados.', empty];
     const num = f.numero.replace(/\D/g, '');
     if (num.length < 12 || num.length > 19) return ['El número de tarjeta o cuenta debe tener entre 12 y 19 dígitos.', ['numero']];
+    if (!pasaLuhn(num)) return ['El número de tarjeta no es válido. Revise que esté bien escrito.', ['numero']];
     const fecha = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(f.vence.trim());
     if (!fecha) return ['Escriba el vencimiento con el formato MM/AA, por ejemplo 08/29.', ['vence']];
     if (vencida(Number(fecha[1]), Number(fecha[2]))) return ['La tarjeta está vencida. Revise la fecha o use otra.', ['vence']];
@@ -82,7 +84,22 @@ export default function CheckoutPage() {
     }, []);
 
     function change(e) {
-        setForm({ ...form, [e.target.name]: e.target.value });
+        const { name, value } = e.target;
+        if (name !== 'numero') {
+            setForm({ ...form, [name]: value });
+            return;
+        }
+        // El número se agrupa de a 4 mientras se escribe. El cursor se deja después del
+        // mismo dígito en el que estaba, para que borrar o corregir en la mitad no lo mande al final.
+        const input = e.target;
+        const digitosAntes = value.slice(0, input.selectionStart).replace(/\D/g, '').length;
+        const nuevo = formatearTarjeta(value);
+        setForm({ ...form, numero: nuevo });
+        let pos = 0;
+        for (let vistos = 0; pos < nuevo.length && vistos < digitosAntes; pos++) {
+            if (/\d/.test(nuevo[pos])) vistos++;
+        }
+        requestAnimationFrame(() => input.setSelectionRange(pos, pos));
     }
 
     function fail(message, fields) {
@@ -249,8 +266,8 @@ export default function CheckoutPage() {
                     <fieldset>
                         <legend className="fs-title">Datos de la cuenta</legend>
                         {f('titular', 'Titular', { autoComplete: 'cc-name' })}
-                        {f('numero', 'Número de tarjeta o cuenta', { inputMode: 'numeric', autoComplete: 'cc-number', placeholder: '0000 0000 0000 0000' },
-                            'Pago simulado: ningún dato se envía a un banco. Para ver un pago rechazado usa un número que termine en 0000.')}
+                        {f('numero', 'Número de tarjeta o cuenta', { inputMode: 'numeric', autoComplete: 'cc-number', placeholder: '0000 0000 0000 0000', maxLength: 23 },
+                            'Pago simulado: ningún dato se envía a un banco. Tarjeta de prueba aprobada 4111 1111 1111 1111 y rechazada 4111 1111 1109 0000.')}
                         <div className="two">
                             {f('vence', 'Vencimiento (MM/AA)', { inputMode: 'numeric', autoComplete: 'cc-exp', placeholder: '08/29' })}
                             {f('cvv', 'Código de seguridad', { type: 'password', inputMode: 'numeric', autoComplete: 'cc-csc', maxLength: 4 })}

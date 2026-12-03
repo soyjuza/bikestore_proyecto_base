@@ -12,7 +12,7 @@ const PNG = Buffer.from(
   "base64",
 );
 const PRODUCTO = { nombre: "Timbre", descripcion: "Timbre de aluminio.", categoria: "accesorios", precio: "15000", stock: "5" };
-const PAGO = { numeroCuenta: "4111111111111234", vence: "12/35" };
+const PAGO = { numeroCuenta: "4111111111111111", vence: "12/35" };
 const envio = (usuario, datos = {}) => ({ id_direccion: usuario.direccion, ...PAGO, ...datos });
 
 let admin;
@@ -349,7 +349,7 @@ describe("Contraseñas y datos sensibles", () => {
 
   test("el número de la cuenta de pago no queda guardado en ninguna tabla", async () => {
     const [pedidos] = await pool.execute("SELECT * FROM pedidos");
-    assert.ok(!JSON.stringify(pedidos).includes("4111111111111234"));
+    assert.ok(!JSON.stringify(pedidos).includes("4111111111111111"));
   });
 });
 

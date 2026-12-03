@@ -3,7 +3,7 @@ const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { app, request, reiniciarBD, usuarioConSesion, crearDireccion, bearer, cerrar } = require("./ayuda");
 
-const PAGO = { numeroCuenta: "4111 1111 1111 1234", vence: "12/35" };
+const PAGO = { numeroCuenta: "4111 1111 1111 1111", vence: "12/35" };
 const envio = (usuario, datos = {}) => ({ id_direccion: usuario.direccion, ...PAGO, ...datos });
 
 let admin;

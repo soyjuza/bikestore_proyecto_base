@@ -3,7 +3,7 @@ const { test, describe, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { app, pool, request, reiniciarBD, usuarioConSesion, crearDireccion, bearer, cerrar } = require("./ayuda");
 
-const PAGO = { numeroCuenta: "4111 1111 1111 1234", vence: "12/35" };
+const PAGO = { numeroCuenta: "4111 1111 1111 1111", vence: "12/35" };
 
 let ana;
 let luis;
@@ -106,6 +106,15 @@ describe("Pedido y pago simulado", () => {
     assert.equal((await pagar(ana, { numeroCuenta: "4111-1111-abcd-1234" })).status, 400);
   });
 
+  test("el número de tarjeta tiene que pasar el algoritmo de Luhn", async () => {
+    // 4111 1111 1111 1112: un solo dígito cambiado respecto a una tarjeta válida
+    const mal = await pagar(ana, { numeroCuenta: "4111 1111 1111 1112" });
+    assert.equal(mal.status, 400);
+    assert.equal(mal.body.message, "El número de tarjeta no es válido. Revise que esté bien escrito.");
+    // con guiones pasa lo mismo: se quitan antes de revisar el número
+    assert.equal((await pagar(ana, { numeroCuenta: "4111-1111-1111-1112" })).body.message, mal.body.message);
+  });
+
   test("no acepta una tarjeta vencida ni un vencimiento mal escrito", async () => {
     const antes = await stockDe(10);
 
@@ -128,7 +137,7 @@ describe("Pedido y pago simulado", () => {
 
   test("pago rechazado: no se crea el pedido ni se descuentan existencias, pero queda el intento", async () => {
     const antes = await stockDe(10);
-    const res = await pagar(ana, { numeroCuenta: "4111111111110000" });
+    const res = await pagar(ana, { numeroCuenta: "4111111111090000" });
 
     assert.equal(res.status, 402);
     assert.equal(res.body.message, "La pasarela rechazó el pago. Revise los datos de la cuenta o use otra.");
@@ -149,7 +158,7 @@ describe("Pedido y pago simulado", () => {
     assert.equal(pedido.estado, "Pagado");
     assert.equal(pedido.cliente, "Ana Restrepo");
     assert.equal(pedido.total, 2 * 100000 + 69000);
-    assert.equal(pedido.ultimos4, "1234");
+    assert.equal(pedido.ultimos4, "1111");
     assert.equal(pedido.direccion, "Calle 30 # 28-14, barrio Zamorano");
     assert.equal(pedido.ciudad, "Palmira, Valle del Cauca");
     assert.equal(pedido.telefono, "3104567890");
@@ -167,7 +176,7 @@ describe("Pedido y pago simulado", () => {
       "SELECT pg.* FROM pagos pg JOIN pedidos p ON p.id_pedido = pg.id_pedido WHERE p.numero = ? AND pg.estado = 'Aprobado'",
       [numero],
     );
-    assert.equal(fila.ultimos4, "1234");
+    assert.equal(fila.ultimos4, "1111");
     assert.ok(!JSON.stringify(fila).includes("4111"));
   });
 

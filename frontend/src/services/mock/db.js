@@ -6,6 +6,7 @@ import { WEAK_PASSWORD, isStrongPassword } from '../../utils/password';
 import { SEED_PRODUCTOS, SEED_USUARIOS } from '../../data/seed';
 import { getUser } from '../../utils/storage';
 import { EMAIL_RE, isoDate, today } from '../../utils/format';
+import { pasaLuhn } from '../../utils/tarjeta';
 import { MAX_DIRECCIONES, TIPOS_VIA, ciudadDireccion, lineaDireccion, municipio, validarDireccion } from '../../utils/direccion';
 
 const KEY = 'bikestore-demo-v1';
@@ -373,6 +374,7 @@ export async function createOrder({ id_direccion, numeroCuenta }) {
     }
 
     const num = String(numeroCuenta).replace(/\D/g, '');
+    if (!pasaLuhn(num)) throw new MockError('El número de tarjeta no es válido. Revise que esté bien escrito.');
     if (num.slice(-4) === '0000') throw new MockError('La pasarela rechazó el pago. Revise los datos de la cuenta o use otra.', 402);
 
     const lineas = items.map(({ i, p }) => {

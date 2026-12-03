@@ -61,11 +61,11 @@ En el correo el enlace se ve así: `http://localhost:5173/recuperar#token=EL_TOK
   "direccion": "Calle 30 # 28-14",
   "ciudad": "Palmira",
   "telefono": "3104567890",
-  "numeroCuenta": "4111 1111 1111 1234"
+  "numeroCuenta": "4111 1111 1111 1111"
 }
 ```
 
-Para ver un pago rechazado se usa una cuenta que termine en `0000` (responde 402).
+El número tiene que pasar el algoritmo de Luhn (si no, responde 400). Para ver un pago rechazado se usa `4111 1111 1109 0000`, que pasa Luhn y termina en `0000` (responde 402).
 
 - `GET /orders/mine` historial del cliente.
 - `GET /orders/mine/BS-2026-00001` un pedido.

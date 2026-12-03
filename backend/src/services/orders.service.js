@@ -1,6 +1,6 @@
 const pool = require("../config/db");
 const AppError = require("../utils/AppError");
-const { texto } = require("../utils/validar");
+const { texto, pasaLuhn } = require("../utils/validar");
 const { getAddress } = require("./addresses.service");
 
 /* RF-09..12: pedido con número único y pago simulado.
@@ -70,6 +70,9 @@ function validarPago(data) {
   }
   if (!/^\d{12,19}$/.test(cuenta)) {
     throw new AppError("El número de tarjeta o cuenta debe tener entre 12 y 19 dígitos.", 400);
+  }
+  if (!pasaLuhn(cuenta)) {
+    throw new AppError("El número de tarjeta no es válido. Revise que esté bien escrito.", 400);
   }
   const fecha = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(vence);
   if (!fecha) {
