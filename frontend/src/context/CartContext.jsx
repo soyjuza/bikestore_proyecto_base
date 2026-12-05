@@ -19,6 +19,7 @@ export function CartProvider({ children }) {
 
     const [products, setProducts] = useState([]);
     const [productsLoaded, setProductsLoaded] = useState(false);
+    const [productsError, setProductsError] = useState(null);
     const [items, setItems] = useState(() => (userId ? [] : getGuestCart()));
     const [bump, setBump] = useState(0);
     const userRef = useRef(userId);
@@ -28,8 +29,11 @@ export function CartProvider({ children }) {
         try {
             const list = await getProducts();
             setProducts(list);
+            setProductsError(null);
             return list;
-        } catch {
+        } catch (err) {
+            // se guarda el error para que el catálogo avise y deje reintentar, en vez de verse vacío
+            setProductsError(err.message || 'No se pudo cargar el catálogo');
             return [];
         } finally {
             setProductsLoaded(true);
@@ -129,8 +133,8 @@ export function CartProvider({ children }) {
     }, []);
 
     const value = useMemo(
-        () => ({ products, productsLoaded, lines, count, total, bump, qtyOf, add, setQty, remove, restore, refreshProducts, reloadCart: loadCart }),
-        [products, productsLoaded, lines, count, total, bump, qtyOf, add, setQty, remove, restore, refreshProducts, loadCart]
+        () => ({ products, productsLoaded, productsError, lines, count, total, bump, qtyOf, add, setQty, remove, restore, refreshProducts, reloadCart: loadCart }),
+        [products, productsLoaded, productsError, lines, count, total, bump, qtyOf, add, setQty, remove, restore, refreshProducts, loadCart]
     );
 
     return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
