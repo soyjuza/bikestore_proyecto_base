@@ -4,8 +4,10 @@ const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-redu
 
 /* Revela con una transición los elementos con [data-reveal] cuando entran en pantalla.
    Un MutationObserver detecta los que React agrega después (filtros, páginas nuevas)
-   y vuelve a poner la clase «in» si React reescribe el className de uno ya revelado. */
-export function useReveal(rootRef) {
+   y vuelve a poner la clase «in» si React reescribe el className de uno ya revelado.
+   «llave» cambia cuando el <main> se reemplaza por otro (tienda ↔ panel del admin),
+   para volver a conectar los observadores al elemento nuevo. */
+export function useReveal(rootRef, llave) {
     useEffect(() => {
         const root = rootRef.current;
         if (!root) return undefined;
@@ -42,5 +44,5 @@ export function useReveal(rootRef) {
             mo.disconnect();
             io?.disconnect();
         };
-    }, [rootRef]);
+    }, [rootRef, llave]);
 }

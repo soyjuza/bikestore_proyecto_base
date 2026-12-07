@@ -24,7 +24,8 @@ export default function Layout() {
     const [ontop, setOntop] = useState(false);
     const section = pathname.split('/')[1] || '';
 
-    useReveal(mainRef);
+    // el panel del admin usa otro <main>; al entrar o salir de él hay que vigilar el nuevo
+    useReveal(mainRef, section === 'admin');
 
     useLayoutEffect(() => {
         document.body.dataset.route = section === '' ? 'home' : section;
