@@ -1,7 +1,7 @@
 import { CATEGORIAS } from '../data/seed';
 
-// RF-02 (filtrar por categoría) y RF-03 (ordenar por precio)
-export default function ProductFilters({ products, categoria, orden, onCategoria, onOrden }) {
+// RF-02 (filtrar por categoría), RF-03 (ordenar por precio) y búsqueda por nombre
+export default function ProductFilters({ products, categoria, orden, busqueda, onCategoria, onOrden, onBusqueda }) {
     const countOf = (id) => products.filter((p) => p.categoria === id).length;
 
     return (
@@ -16,6 +16,18 @@ export default function ProductFilters({ products, categoria, orden, onCategoria
                     </button>
                 ))}
             </div>
+            <div className="toolside">
+                <label className="searchbox">
+                    <span className="vh">Buscar por nombre</span>
+                    <input
+                        className="inp"
+                        type="search"
+                        placeholder="Buscar por nombre"
+                        value={busqueda}
+                        maxLength={60}
+                        onChange={(e) => onBusqueda(e.target.value)}
+                    />
+                </label>
             <label className="sortbox">
                 Ordenar
                 <select className="sel" value={orden} onChange={(e) => onOrden(e.target.value)}>
@@ -24,6 +36,7 @@ export default function ProductFilters({ products, categoria, orden, onCategoria
                     <option value="desc">Precio: mayor a menor</option>
                 </select>
             </label>
+            </div>
         </div>
     );
 }
