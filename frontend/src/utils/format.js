@@ -30,7 +30,8 @@ export function initials(name) {
     return String(name || '').split(' ').map((w) => w[0]).slice(0, 2).join('');
 }
 
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// usuario@dominio.co: el dominio solo lleva letras, números, guiones y puntos (no comas ni puntos seguidos)
+export const EMAIL_RE = /^[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 
 // Las imágenes de la demo están en /public; las que sube el admin al backend llegan como nombre de archivo.
 export function urlImagen(imagen) {

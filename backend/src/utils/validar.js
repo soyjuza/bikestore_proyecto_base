@@ -1,6 +1,7 @@
 const AppError = require("./AppError");
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// usuario@dominio.co: el dominio solo lleva letras, números, guiones y puntos (no comas ni puntos seguidos)
+const EMAIL_RE = /^[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 
 // Devuelve el texto sin espacios a los lados, o "" si no llegó un texto.
 // Así un arreglo o un objeto en el JSON no llega nunca a la consulta.

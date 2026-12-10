@@ -10,6 +10,23 @@ after(cerrar);
 const DEBIL = "La contraseña debe tener al menos 8 caracteres, con una mayúscula, una minúscula, un número y un carácter especial.";
 
 describe("HU05 Registrar usuario", () => {
+  test("rechaza correos con el dominio mal escrito (coma, puntos seguidos, guion al borde)", async () => {
+    for (const email of ["juan@gmail,com.com", "juan@gmail,com", "ana@gmail..com", "ana@-gmail.com", "ana@gmail.c", ".ana@gmail.com"]) {
+      const res = await request(app).post("/api/auth/register").send({ nombre: "Correo Malo", email, password: "Bicicleta2026*" });
+      assert.equal(res.status, 400, email);
+      assert.equal(res.body.message, "Ingrese un correo electrónico válido.");
+    }
+    const [[{ n }]] = await pool.execute("SELECT COUNT(*) AS n FROM usuarios WHERE nombre = 'Correo Malo'");
+    assert.equal(n, 0);
+  });
+
+  test("acepta correos reales con subdominios, guiones y signo +", async () => {
+    for (const email of ["ana@misena.edu.co", "ana+tienda@mi-tienda.com", "juan.jose.dev@gmail.com"]) {
+      const res = await request(app).post("/api/auth/register").send({ nombre: "Correo Bueno", email, password: "Bicicleta2026*" });
+      assert.equal(res.status, 201, email);
+    }
+  });
+
   const datos = { nombre: "Camila Torres", email: "camila@correo.com", password: "Bicicleta2026*" };
 
   test("registro exitoso: crea la cuenta con rol cliente", async () => {
