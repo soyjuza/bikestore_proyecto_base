@@ -822,6 +822,42 @@ dialog[open]{animation:dlgIn .3s var(--ease)}
 .dlg{padding:28px;display:grid;gap:16px}
 .dlg h2{font-size:26px;font-stretch:115%;letter-spacing:-.03em}
 .dlg .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* formulario de producto del admin: foto y vista previa a la izquierda, datos a la derecha */
+dialog.dlg-wide{width:min(940px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:hidden}
+.pform{padding:0;gap:0;display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px 28px 16px;border-bottom:1px solid var(--line)}
+.pclose{width:40px;height:40px;border-radius:var(--r);font-size:26px;line-height:1;color:var(--muted)}
+.pclose:hover{background:var(--tint);color:var(--ink)}
+.pbody{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;padding:22px 28px;overflow:auto}
+.pside{display:flex;flex-direction:column;gap:10px}
+.drop{position:relative;display:grid;place-items:center;aspect-ratio:4/3;border:1.5px dashed var(--line2);border-radius:var(--r);background:var(--tile);cursor:pointer;overflow:hidden;transition:border-color .2s,background .2s}
+.drop:hover,.drop.over{border-color:var(--ink);background:var(--tint)}
+.drop.has{border-style:solid;border-color:var(--line)}
+.drop.bad{border-color:var(--accent);background:var(--accent-soft)}
+.drop:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.drop img{width:86%;height:86%;object-fit:contain}
+.dropmsg{display:grid;justify-items:center;gap:4px;text-align:center;padding:16px;color:var(--muted);font-size:14px}
+.dropmsg svg{width:34px;height:34px;color:var(--ink2);margin-bottom:6px}
+.dropmsg b{color:var(--ink);font-weight:500;font-size:15px}
+.dropmsg small{font-size:13px;color:var(--muted2);margin-top:4px}
+.dropacts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.plabel{font-size:13px;color:var(--muted);margin-top:8px}
+.pcard{pointer-events:none}
+.pcard .media{aspect-ratio:16/10}
+.pcard .cbuy{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px}
+.pnoimg{font-size:13px;color:var(--muted2)}
+.pcats{display:flex;gap:6px;flex-wrap:wrap}
+.pcat{padding:8px 14px;min-height:40px;border:1px solid var(--line);border-radius:var(--r);font-weight:500;font-size:14px;color:var(--ink2);background:var(--surface);transition:background .2s,color .2s,border-color .2s}
+.pcat:hover{border-color:var(--ink2)}
+.pcat[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.pmain{display:grid;gap:18px;align-content:start}
+.pgroup{border:0;padding:0;margin:0;display:grid;gap:14px}
+.pgroup legend{font-weight:600;font-size:16px;margin-bottom:12px;padding:0}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lrow small{font-size:12.5px;color:var(--muted2);font-variant-numeric:tabular-nums}
+.pmain textarea.inp{min-height:120px}
+.pfoot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:16px 28px;border-top:1px solid var(--line);background:var(--surface)}
+@media(max-width:760px){.pbody{grid-template-columns:minmax(0,1fr);padding:18px}.phead,.pfoot{padding-inline:18px}.drop{aspect-ratio:16/10}.pcard{display:none}.plabel{display:none}}
 
 /* ---------- pie de página ---------- */
 .foot{background:var(--band);color:var(--band-ink);padding-block:72px 28px}

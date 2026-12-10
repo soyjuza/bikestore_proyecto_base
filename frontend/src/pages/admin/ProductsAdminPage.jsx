@@ -7,6 +7,7 @@ import { CATEGORIAS, categoriaById } from '../../data/seed';
 import { createProduct, getProducts, setProductActive, updateProduct } from '../../services/products.service';
 import { money, urlImagen } from '../../utils/format';
 import { CountUp, StockMeter } from '../../components/admin/Charts';
+import { Availability } from '../../components/ProductCard';
 import { avisarCambio } from './AdminLayout';
 
 // Tarjetas de arriba: cada una es un filtro
@@ -27,39 +28,31 @@ function Status({ p }) {
     return <span className="st on">Activo</span>;
 }
 
-// Formulario del diálogo «Nuevo / Editar producto» (RF-17, RF-18, RF-19)
+const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_NOMBRE = 120;
+const MAX_DESCRIPCION = 2000;
+
+// Formulario del diálogo «Nuevo / Editar producto» (RF-17, RF-18, RF-19).
+// Izquierda: la foto (arrastrar o elegir) y la tarjeta tal como se verá en la tienda. Derecha: los datos.
 function ProductForm({ product, onSaved, onCancel }) {
     const isNew = !product;
+    const original = product ? urlImagen(product.imagen) : null;
     const [form, setForm] = useState(() => (product
         ? { nombre: product.nombre, descripcion: product.descripcion, categoria: product.categoria, precio: String(product.precio), stock: String(product.stock) }
         : EMPTY));
     const [file, setFile] = useState(null);
-    const [preview, setPreview] = useState(product ? urlImagen(product.imagen) : null);
+    const [preview, setPreview] = useState(original);
+    const [arrastrando, setArrastrando] = useState(false);
     const [error, setError] = useState('');
     const [invalid, setInvalid] = useState([]);
     const [saving, setSaving] = useState(false);
+    const fileRef = useRef(null);
+
+    // la URL temporal de la foto elegida se libera al cambiarla o al cerrar
+    useEffect(() => () => { if (preview && preview.startsWith('blob:')) URL.revokeObjectURL(preview); }, [preview]);
 
     function change(e) {
         setForm({ ...form, [e.target.name]: e.target.value });
-    }
-
-    function changeFile(e) {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-            setError('Formato de imagen no permitido (solo jpg, png o webp).');
-            setInvalid(['imagen']);
-            return;
-        }
-        if (f.size > 2 * 1024 * 1024) {
-            setError('La imagen no puede pesar más de 2 MB.');
-            setInvalid(['imagen']);
-            return;
-        }
-        setFile(f);
-        setPreview(URL.createObjectURL(f));
-        setError('');
-        setInvalid([]);
     }
 
     function fail(message, fields) {
@@ -67,11 +60,34 @@ function ProductForm({ product, onSaved, onCancel }) {
         setInvalid(fields);
     }
 
+    function elegir(f) {
+        if (!f) return;
+        if (!TIPOS_IMAGEN.includes(f.type)) return fail('Formato de imagen no permitido (solo jpg, png o webp).', ['imagen']);
+        if (f.size > 2 * 1024 * 1024) return fail('La imagen no puede pesar más de 2 MB.', ['imagen']);
+        setFile(f);
+        setPreview(URL.createObjectURL(f));
+        setError('');
+        setInvalid([]);
+    }
+
+    function quitar() {
+        setFile(null);
+        setPreview(original);
+        if (fileRef.current) fileRef.current.value = '';
+    }
+
+    function soltar(e) {
+        e.preventDefault();
+        setArrastrando(false);
+        elegir(e.dataTransfer.files?.[0]);
+    }
+
     async function submit(e) {
         e.preventDefault();
         const { nombre, descripcion, precio, stock } = form;
-        if (!nombre.trim() || !descripcion.trim() || precio === '' || stock === '' || (isNew && !file)) {
-            return fail('Complete todos los campos.', [!nombre.trim() ? 'nombre' : !descripcion.trim() ? 'descripcion' : precio === '' ? 'precio' : stock === '' ? 'stock' : 'imagen']);
+        if (isNew && !file) return fail('Agregue una imagen del producto.', ['imagen']);
+        if (!nombre.trim() || !descripcion.trim() || precio === '' || stock === '') {
+            return fail('Complete todos los campos.', [!nombre.trim() ? 'nombre' : !descripcion.trim() ? 'descripcion' : precio === '' ? 'precio' : 'stock']);
         }
         if (!(Number(precio) > 0)) return fail('El precio debe ser mayor que cero.', ['precio']);
         if (!/^\d+$/.test(stock)) return fail('Las existencias deben ser un número entero mayor o igual a cero.', ['stock']);
@@ -87,43 +103,108 @@ function ProductForm({ product, onSaved, onCancel }) {
         }
     }
 
+    const stockNum = form.stock === '' ? null : Number(form.stock);
+    const precioNum = Number(form.precio) || 0;
+    const bad = (n) => invalid.includes(n);
+
     return (
-        <form className="dlg frm" noValidate onSubmit={submit}>
-            <h2 id="dlg-t">{isNew ? 'Nuevo producto' : 'Editar producto'}</h2>
-            <div><Message kind="err">{error}</Message></div>
-            <Field id="pf-name" name="nombre" label="Nombre" value={form.nombre} onChange={change} invalid={invalid.includes('nombre')} autoFocus />
-            <div className="field">
-                <label htmlFor="pf-desc">Descripción</label>
-                <textarea className="inp" id="pf-desc" name="descripcion" value={form.descripcion} onChange={change} aria-invalid={invalid.includes('descripcion') || undefined} />
-            </div>
-            <div className="two">
-                <div className="field">
-                    <label htmlFor="pf-cat">Categoría</label>
-                    <select className="sel" id="pf-cat" name="categoria" value={form.categoria} onChange={change}>
-                        {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                    </select>
+        <form className="dlg frm pform" noValidate onSubmit={submit}>
+            <header className="phead">
+                <h2 id="dlg-t">{isNew ? 'Nuevo producto' : 'Editar producto'}</h2>
+                <button type="button" className="pclose" onClick={onCancel} aria-label="Cerrar sin guardar">×</button>
+            </header>
+
+            <div className="pbody">
+                <div className="pside">
+                    <label
+                        className={`drop${preview ? ' has' : ''}${arrastrando ? ' over' : ''}${bad('imagen') ? ' bad' : ''}`}
+                        onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
+                        onDragLeave={() => setArrastrando(false)}
+                        onDrop={soltar}
+                    >
+                        <input ref={fileRef} className="vh" id="pf-img" type="file" accept={TIPOS_IMAGEN.join(',')}
+                            onChange={(e) => elegir(e.target.files?.[0])} aria-invalid={bad('imagen') || undefined} />
+                        {preview ? (
+                            <img src={preview} alt="Vista previa de la imagen del producto" />
+                        ) : (
+                            <span className="dropmsg">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2.5M12 4v11m0-11-4 4m4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                <b>Arrastra la foto aquí</b>
+                                <span>o haz clic para elegirla</span>
+                                <small>jpg, png o webp, máximo 2 MB</small>
+                            </span>
+                        )}
+                    </label>
+                    {preview && (
+                        <div className="dropacts">
+                            <button type="button" className="linkbtn" onClick={() => fileRef.current?.click()}>Cambiar imagen</button>
+                            {file && <button type="button" className="linkbtn" onClick={quitar}>{isNew ? 'Quitar' : 'Volver a la actual'}</button>}
+                        </div>
+                    )}
+
+                    <p className="plabel">Así se verá en la tienda</p>
+                    <article className={`card pcard${stockNum === 0 ? ' out' : ''}`} aria-hidden="true">
+                        <div className="media">
+                            {preview ? <img src={preview} alt="" /> : <span className="pnoimg">Sin imagen</span>}
+                            {stockNum === 0 && <span className="flag">Agotado</span>}
+                        </div>
+                        <div className="cbody">
+                            <p className="cmeta">{categoriaById(form.categoria).nombre}</p>
+                            <p className="cname">{form.nombre.trim() || 'Nombre del producto'}</p>
+                            <div className="cbuy">
+                                <span className="price">{precioNum > 0 ? money(precioNum) : '$0'}</span>
+                                {stockNum !== null && <Availability stock={stockNum} />}
+                            </div>
+                        </div>
+                    </article>
                 </div>
-                <div className="field">
-                    <label htmlFor="pf-img">Imagen (jpg, png o webp)</label>
-                    <input className="inp" id="pf-img" type="file" accept="image/jpeg,image/png,image/webp" onChange={changeFile} aria-invalid={invalid.includes('imagen') || undefined} />
-                    {!isNew && <p className="hint">Déjala vacía para conservar la imagen actual.</p>}
+
+                <div className="pmain">
+                    <Message kind="err">{error}</Message>
+
+                    <fieldset className="pgroup">
+                        <legend>Información</legend>
+                        <div className="field">
+                            <div className="lrow"><label htmlFor="pf-name">Nombre</label><small>{form.nombre.length}/{MAX_NOMBRE}</small></div>
+                            <input className="inp" id="pf-name" name="nombre" value={form.nombre} onChange={change} maxLength={MAX_NOMBRE}
+                                placeholder="Bicicleta MTB Trail 29" aria-invalid={bad('nombre') || undefined} autoFocus />
+                        </div>
+                        <div className="field">
+                            <span className="legend" id="pf-cat-l">Categoría</span>
+                            <div className="pcats" role="radiogroup" aria-labelledby="pf-cat-l">
+                                {CATEGORIAS.map((c) => (
+                                    <button key={c.id} type="button" className="pcat" role="radio" aria-checked={form.categoria === c.id}
+                                        aria-pressed={form.categoria === c.id} onClick={() => setForm({ ...form, categoria: c.id })}>
+                                        {c.nombre}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="field">
+                            <div className="lrow"><label htmlFor="pf-desc">Descripción</label><small>{form.descripcion.length}/{MAX_DESCRIPCION}</small></div>
+                            <textarea className="inp" id="pf-desc" name="descripcion" value={form.descripcion} onChange={change} maxLength={MAX_DESCRIPCION}
+                                placeholder="Materiales, talla, cambios, para qué tipo de uso…" aria-invalid={bad('descripcion') || undefined} />
+                        </div>
+                    </fieldset>
+
+                    <fieldset className="pgroup">
+                        <legend>Precio e inventario</legend>
+                        <div className="two">
+                            <Field id="pf-price" name="precio" label="Precio (COP)" soloDigitos maxLength={9} placeholder="2500000"
+                                value={form.precio} onChange={change} invalid={bad('precio')}
+                                hint={precioNum > 0 ? `Se mostrará como ${money(precioNum)}` : 'Sin puntos ni signo $'} />
+                            <Field id="pf-stock" name="stock" label="Existencias" soloDigitos maxLength={6} placeholder="5"
+                                value={form.stock} onChange={change} invalid={bad('stock')}
+                                hint={stockNum === null ? 'Unidades disponibles para vender' : stockNum === 0 ? 'Saldrá como agotado' : stockNum <= 3 ? 'Saldrá como stock bajo' : 'Disponible para la venta'} />
+                        </div>
+                    </fieldset>
                 </div>
             </div>
-            {preview && (
-                <div className="thumb" style={{ width: 96, height: 96 }}>
-                    <img src={preview} alt="Vista previa" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                </div>
-            )}
-            <div className="two">
-                <Field id="pf-price" name="precio" label="Precio (COP)" soloDigitos maxLength={9}
-                    value={form.precio} onChange={change} invalid={invalid.includes('precio')} />
-                <Field id="pf-stock" name="stock" label="Existencias" soloDigitos maxLength={6}
-                    value={form.stock} onChange={change} invalid={invalid.includes('stock')} />
-            </div>
-            <div className="row">
+
+            <footer className="pfoot">
                 <button type="button" className="btn btn-outline" onClick={onCancel}>Cancelar</button>
-                <button className="btn btn-primary" type="submit" disabled={saving}>Guardar producto</button>
-            </div>
+                <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar producto'}</button>
+            </footer>
         </form>
     );
 }
@@ -269,7 +350,7 @@ export default function ProductsAdminPage() {
                 <EmptyState title="Sin resultados">No hay productos que coincidan con la búsqueda.</EmptyState>
             )}
 
-            <dialog ref={dialogRef} aria-labelledby="dlg-t" onClose={() => setEditing(undefined)}>
+            <dialog className="dlg-wide" ref={dialogRef} aria-labelledby="dlg-t" onClose={() => setEditing(undefined)}>
                 {editing !== undefined && (
                     <ProductForm
                         key={editing ? editing.id_producto : 'nuevo'}
