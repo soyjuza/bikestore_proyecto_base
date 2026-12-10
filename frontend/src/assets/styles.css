@@ -505,6 +505,9 @@ a.hello:hover{text-decoration:underline;text-underline-offset:3px}
 .inp[aria-invalid="true"]{border-color:var(--accent)}
 textarea.inp{min-height:96px;resize:vertical}
 .hint{font-size:13.5px;color:var(--muted)}
+.solo-digitos{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--accent);margin:0}
+.solo-digitos:empty{display:none}
+.solo-digitos svg{width:15px;height:15px;flex:none}
 .acepta{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;font-size:14px;line-height:1.5;color:var(--ink2);cursor:pointer;padding:10px 12px;border:1px solid transparent;border-radius:var(--r)}
 .acepta input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink);cursor:pointer}
 .acepta a{text-decoration:underline;text-underline-offset:2px;color:var(--ink)}

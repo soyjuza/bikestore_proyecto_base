@@ -266,11 +266,11 @@ export default function CheckoutPage() {
                     <fieldset>
                         <legend className="fs-title">Datos de la cuenta</legend>
                         {f('titular', 'Titular', { autoComplete: 'cc-name' })}
-                        {f('numero', 'Número de tarjeta o cuenta', { inputMode: 'numeric', autoComplete: 'cc-number', placeholder: '0000 0000 0000 0000', maxLength: 23 },
+                        {f('numero', 'Número de tarjeta o cuenta', { soloDigitos: ' ', autoComplete: 'cc-number', placeholder: '0000 0000 0000 0000', maxLength: 23 },
                             'Pago simulado: ningún dato se envía a un banco. Tarjeta de prueba aprobada 4111 1111 1111 1111 y rechazada 4111 1111 1109 0000.')}
                         <div className="two">
-                            {f('vence', 'Vencimiento (MM/AA)', { inputMode: 'numeric', autoComplete: 'cc-exp', placeholder: '08/29' })}
-                            {f('cvv', 'Código de seguridad', { type: 'password', inputMode: 'numeric', autoComplete: 'cc-csc', maxLength: 4 })}
+                            {f('vence', 'Vencimiento (MM/AA)', { soloDigitos: '/', autoComplete: 'cc-exp', placeholder: '08/29', maxLength: 5 })}
+                            {f('cvv', 'Código de seguridad', { type: 'password', soloDigitos: true, autoComplete: 'cc-csc', maxLength: 4 })}
                         </div>
                     </fieldset>
                     <fieldset>

@@ -1,5 +1,5 @@
 // Piezas pequeñas que se repiten en casi todas las páginas.
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconError, IconEye, IconEyeOff, IconOk } from './Icons';
 import { urlImagen } from '../utils/format';
@@ -15,19 +15,46 @@ export function Message({ kind = 'ok', children }) {
     );
 }
 
-export function Field({ id, label, hint, invalid, type = 'text', ...props }) {
+// Caracteres que puede tener un campo «soloDigitos» además de los números: true = ninguno, o un texto como ' ' o '/'
+function limpiarDigitos(valor, extra) {
+    const permitidos = typeof extra === 'string' ? extra : '';
+    return [...valor].filter((c) => (c >= '0' && c <= '9') || permitidos.includes(c)).join('');
+}
+
+export function Field({ id, label, hint, invalid, type = 'text', soloDigitos, onChange, ...props }) {
     // Las contraseñas llevan el ojo para mostrar u ocultar lo escrito (el código de seguridad de la tarjeta no).
     const isPassword = type === 'password' && String(props.autoComplete || '').includes('password');
     const [visible, setVisible] = useState(false);
+    const [aviso, setAviso] = useState(false);
+    const reloj = useRef(null);
+    useEffect(() => () => clearTimeout(reloj.current), []);
+
+    // En los campos de solo números una letra o símbolo no entra: se quita y se avisa debajo del campo por 3 segundos
+    function cambio(e) {
+        if (soloDigitos) {
+            const limpio = limpiarDigitos(e.target.value, soloDigitos);
+            if (limpio !== e.target.value) {
+                e.target.value = limpio;
+                setAviso(true);
+                clearTimeout(reloj.current);
+                reloj.current = setTimeout(() => setAviso(false), 3000);
+            }
+        }
+        onChange?.(e);
+    }
+
+    const avisoId = `${id}-solo-digitos`;
     const input = (
         <input
             className="inp"
             id={id}
             name={id}
             type={isPassword && visible ? 'text' : type}
-            aria-invalid={invalid ? 'true' : undefined}
+            aria-invalid={invalid || aviso ? 'true' : undefined}
             {...(isPassword ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
+            {...(soloDigitos ? { inputMode: 'numeric', 'aria-describedby': avisoId } : {})}
             {...props}
+            onChange={cambio}
         />
     );
     return (
@@ -49,6 +76,11 @@ export function Field({ id, label, hint, invalid, type = 'text', ...props }) {
                     </button>
                 </div>
             ) : input}
+            {soloDigitos && (
+                <p className="solo-digitos" id={avisoId} role="status" aria-live="polite">
+                    {aviso && <><IconError />Solo se pueden escribir números{typeof soloDigitos === 'string' && soloDigitos.includes('/') ? ' y la barra /' : ''}</>}
+                </p>
+            )}
             {hint && <p className="hint">{hint}</p>}
         </div>
     );

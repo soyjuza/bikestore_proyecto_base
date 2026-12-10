@@ -57,7 +57,7 @@ export default function AddressForm({ value, onChange, invalid = [], idPrefix = 
             {f('complemento', 'Apartamento, torre o interior (opcional)', { autoComplete: 'off', maxLength: 40, placeholder: 'Apto 201, Torre 3' })}
             {f('descripcion', 'Descripción de la vivienda (opcional)', { autoComplete: 'off', maxLength: 100, placeholder: 'Casa de dos pisos con reja negra' },
                 'Ayuda al mensajero a encontrar la casa')}
-            {f('telefono', 'Celular de quien recibe', { type: 'tel', autoComplete: 'tel', inputMode: 'tel', placeholder: '3001234567' })}
+            {f('telefono', 'Celular de quien recibe', { type: 'tel', soloDigitos: true, autoComplete: 'tel', placeholder: '3001234567', maxLength: 10 })}
         </>
     );
 }

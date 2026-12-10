@@ -115,9 +115,9 @@ function ProductForm({ product, onSaved, onCancel }) {
                 </div>
             )}
             <div className="two">
-                <Field id="pf-price" name="precio" label="Precio (COP)" type="number" min="1" step="1000" inputMode="numeric"
+                <Field id="pf-price" name="precio" label="Precio (COP)" soloDigitos maxLength={9}
                     value={form.precio} onChange={change} invalid={invalid.includes('precio')} />
-                <Field id="pf-stock" name="stock" label="Existencias" type="number" min="0" step="1" inputMode="numeric"
+                <Field id="pf-stock" name="stock" label="Existencias" soloDigitos maxLength={6}
                     value={form.stock} onChange={change} invalid={invalid.includes('stock')} />
             </div>
             <div className="row">
