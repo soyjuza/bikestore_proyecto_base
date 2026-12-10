@@ -38,6 +38,13 @@ export default function Footer() {
                             <li><Link to="/recuperar">Recuperar contraseña</Link></li>
                             <li><Link to="/cuenta">Mis pedidos</Link></li>
                             <li><Link to="/carrito">Carrito</Link></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4>Legal</h4>
+                        <ul>
+                            <li><Link to="/terminos">Términos y condiciones</Link></li>
+                            <li><Link to="/privacidad">Tratamiento de datos personales</Link></li>
                             <li><Link to="/creditos">Créditos de las fotos</Link></li>
                         </ul>
                     </div>

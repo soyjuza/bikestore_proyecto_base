@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import RecoverPasswordPage from './pages/RecoverPasswordPage';
 import CreditsPage from './pages/CreditsPage';
+import { PrivacyPage, TermsPage } from './pages/LegalPages';
 import AccountLayout from './pages/account/AccountLayout';
 import MyOrdersPage from './pages/account/MyOrdersPage';
 import OrderDetailPage from './pages/account/OrderDetailPage';
@@ -43,6 +44,8 @@ export default function App() {
                                 <Route path="/registro" element={<RegisterPage />} />
                                 <Route path="/recuperar" element={<RecoverPasswordPage />} />
                                 <Route path="/creditos" element={<CreditsPage />} />
+                                <Route path="/terminos" element={<TermsPage />} />
+                                <Route path="/privacidad" element={<PrivacyPage />} />
 
                                 {/* con sesión iniciada */}
                                 <Route element={<ProtectedRoute message="Inicie sesión para continuar con el pago. Su carrito se conserva." />}>

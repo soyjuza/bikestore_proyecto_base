@@ -10,6 +10,7 @@ import { WEAK_PASSWORD, isStrongPassword } from '../utils/password';
 export default function RegisterPage() {
     const navigate = useNavigate();
     const [form, setForm] = useState({ nombre: '', email: '', password: '' });
+    const [acepta, setAcepta] = useState(false);
     const [error, setError] = useState(null);
     const [invalid, setInvalid] = useState([]);
     const [submitting, setSubmitting] = useState(false);
@@ -30,6 +31,7 @@ export default function RegisterPage() {
         if (!nombre || !email || !form.password) return fail('Complete todos los campos.', [!nombre ? 'nombre' : !email ? 'email' : 'password']);
         if (!isStrongPassword(form.password)) return fail(WEAK_PASSWORD, ['password']);
         if (!EMAIL_RE.test(email)) return fail('Ingrese un correo electrónico válido.', ['email']);
+        if (!acepta) return fail('Para crear la cuenta debe aceptar los términos y condiciones y la política de tratamiento de datos.', ['acepta']);
 
         setSubmitting(true);
         try {
@@ -59,6 +61,14 @@ export default function RegisterPage() {
                         value={form.password} onChange={change} invalid={invalid.includes('password')} />
                     <PasswordRules id="r-pass-rules" value={form.password} />
                 </div>
+                <label className={`acepta${invalid.includes('acepta') ? ' bad' : ''}`}>
+                    <input type="checkbox" checked={acepta} aria-invalid={invalid.includes('acepta') || undefined}
+                        onChange={(e) => { setAcepta(e.target.checked); if (e.target.checked && invalid.includes('acepta')) fail(null, []); }} />
+                    <span>
+                        He leído y acepto los <Link to="/terminos" target="_blank" rel="noopener">términos y condiciones</Link> y
+                        autorizo el tratamiento de mis datos según la <Link to="/privacidad" target="_blank" rel="noopener">política de tratamiento de datos</Link>.
+                    </span>
+                </label>
                 <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>Crear cuenta</button>
                 <p className="center">¿Ya tienes cuenta? <Link className="linkbtn" to="/ingresar" style={{ minHeight: 32 }}>Iniciar sesión</Link></p>
                 <p className="fine" style={{ textAlign: 'center' }}>La contraseña se guarda cifrada con bcrypt (RNF-05).</p>

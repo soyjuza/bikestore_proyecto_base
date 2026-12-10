@@ -13,7 +13,9 @@ const TITLES = {
     cuenta: 'Mi cuenta | BikeStore',
     admin: 'Tablero | BikeStore',
     ingresar: 'Iniciar sesión | BikeStore',
-    registro: 'Crear cuenta | BikeStore'
+    registro: 'Crear cuenta | BikeStore',
+    terminos: 'Términos y condiciones | BikeStore',
+    privacidad: 'Tratamiento de datos | BikeStore'
 };
 
 // Encabezado + página + pie. También maneja la barra de progreso y el encabezado transparente sobre la portada.
