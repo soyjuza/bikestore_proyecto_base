@@ -727,8 +727,8 @@ input[type="file"].inp::file-selector-button:hover{border-color:var(--ink)}
 .sumcards strong{font-size:30px;font-weight:600;font-stretch:112%;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 
 /* estado del envío */
-.chip{display:inline-flex;align-items:center;gap:7px;padding:3px 9px;border-radius:var(--r);font-size:13px;font-weight:500;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 11%,transparent)}
-.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.estado{display:inline-flex;align-items:center;gap:7px;padding:3px 9px;border-radius:var(--r);font-size:13px;font-weight:500;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 11%,transparent)}
+.estado::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .envio{display:grid;gap:7px;justify-items:start}
 .pasos{list-style:none;margin:0;padding:0;display:flex;gap:4px}
 .pasos li i{display:block;width:20px;height:4px;border-radius:2px;background:var(--line2);transition:background .4s}

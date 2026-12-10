@@ -232,7 +232,7 @@ export function StockMeter({ stock, max = 10 }) {
 // Etiqueta de color con el estado del envío
 export function EstadoChip({ estado }) {
     return (
-        <span className="chip" style={{ '--c': COLOR_ESTADO[estado] || 'var(--muted)' }}>
+        <span className="estado" style={{ '--c': COLOR_ESTADO[estado] || 'var(--muted)' }}>
             {estado === 'Pagado' ? 'Por preparar' : estado}
         </span>
     );
