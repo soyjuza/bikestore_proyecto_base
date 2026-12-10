@@ -12,10 +12,12 @@ export default function ProductDetailPage() {
     const { products, productsLoaded, qtyOf, add } = useCart();
     const [qty, setQty] = useState(1);
     const [view, setView] = useState('cut');
+    const [zoom, setZoom] = useState(false);
 
     useEffect(() => {
         setQty(1);
         setView('cut');
+        setZoom(false);
     }, [id]);
 
     const p = products.find((x) => x.id_producto === Number(id));
@@ -52,7 +54,13 @@ export default function ProductDetailPage() {
         setQty(1);
     }
 
-    // Zoom: le dice al CSS en qué punto de la foto está el cursor para ampliar hacia ahí.
+    // Zoom con clic: un clic amplía hacia el punto señalado y otro clic (o sacar el mouse) lo quita.
+    // Mientras está ampliada, mover el cursor recorre la foto.
+    function clickZoom(e) {
+        moveZoom(e);
+        setZoom((z) => !z);
+    }
+
     function moveZoom(e) {
         const box = e.currentTarget;
         const img = box.querySelector('img');
@@ -78,19 +86,19 @@ export default function ProductDetailPage() {
                 <div className={`gal${p.foto ? '' : ' solo'}`}>
                     {p.foto && (
                         <div className="thumbs" role="group" aria-label="Vistas del producto">
-                            <button className="tbtn" aria-pressed={gallery === 'cut'} aria-label="Ver el producto" onClick={() => setView('cut')} onMouseEnter={() => setView('cut')}>
+                            <button className="tbtn" aria-pressed={gallery === 'cut'} aria-label="Ver el producto" onClick={() => { setView('cut'); setZoom(false); }}>
                                 <ProductImage product={p} decorative />
                             </button>
-                            <button className="tbtn" aria-pressed={gallery === 'foto'} aria-label="Ver la foto original" onClick={() => setView('foto')} onMouseEnter={() => setView('foto')}>
+                            <button className="tbtn" aria-pressed={gallery === 'foto'} aria-label="Ver la foto original" onClick={() => { setView('foto'); setZoom(false); }}>
                                 <ProductImage product={p} photo decorative />
                             </button>
                         </div>
                     )}
-                    <div className={`media zoom${out ? ' out' : ''}`} onMouseMove={moveZoom}>
+                    <div className={`media zoom${zoom ? ' on' : ''}${out ? ' out' : ''}`} onClick={clickZoom} onMouseMove={zoom ? moveZoom : undefined} onMouseLeave={() => setZoom(false)}>
                         <ProductImage product={p} photo={gallery === 'foto'} lazy={false} />
                         {out && <span className="flag">Agotado</span>}
                     </div>
-                    <p className="zhint">Pasa el cursor sobre la foto para ampliarla.</p>
+                    <p className="zhint">Haz clic en la foto para ampliarla y otra vez para alejarla.</p>
                 </div>
 
                 <div className="buybox">

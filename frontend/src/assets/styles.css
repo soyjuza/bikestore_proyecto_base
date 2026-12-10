@@ -423,10 +423,12 @@ a.hello:hover{text-decoration:underline;text-underline-offset:3px}
 .tbtn[aria-pressed="true"]{border-color:var(--ink)}
 .zhint{display:none;grid-column:-2/-1;font-size:13.5px;color:var(--muted)}
 @media (max-width:620px){.gal{grid-template-columns:minmax(0,1fr)}.thumbs{flex-direction:row;order:2}.tbtn{width:68px}}
-/* Zoom: solo con mouse. La foto se amplía hacia el punto donde está el cursor (--zx y --zy los pone la página). */
+/* Zoom: solo con mouse y con clic. La foto se amplía hacia el punto donde se hizo clic (--zx y --zy los pone la página). */
 @media (hover:hover) and (pointer:fine){
   .gal .media.zoom{cursor:zoom-in}
-  .gal .media.zoom:hover img{transform:scale(2.2);transform-origin:var(--zx,50%) var(--zy,50%)}
+  .gal .media.zoom.on{cursor:zoom-out}
+  .gal .media.zoom img{transform-origin:var(--zx,50%) var(--zy,50%)}
+  .gal .media.zoom.on img{transform:scale(2.2)}
   .zhint{display:block}
 }
 .buybox{display:grid;gap:18px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);position:sticky;top:calc(var(--hdr) + 16px)}
