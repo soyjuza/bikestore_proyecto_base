@@ -133,6 +133,24 @@ describe("Administración de productos", () => {
     assert.equal(imagen.status, 200);
   });
 
+  test("la categoría escrita con ñ o mayúsculas se guarda con su id real y aparece en el filtro", async () => {
+    const res = await request(app).post("/api/products").set(bearer(admin.token))
+      .field({ ...nuevo, nombre: "Bici con eñe", categoria: "Montaña" })
+      .attach("imagen", PNG, { filename: "enie.png", contentType: "image/png" });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.data.categoria, "montana");
+    subidas.push(res.body.data.imagen);
+
+    const montana = await request(app).get("/api/products?categoria=montana");
+    assert.ok(montana.body.data.some((p) => p.id_producto === res.body.data.id_producto && p.categoria === "montana"));
+
+    const editado = await request(app).put(`/api/products/${res.body.data.id_producto}`).set(bearer(admin.token))
+      .send({ ...nuevo, nombre: "Bici con eñe", categoria: "RUTA" });
+    assert.equal(editado.status, 200);
+    assert.equal(editado.body.data.categoria, "ruta");
+  });
+
   test("sin imagen no se registra", async () => {
     const res = await request(app).post("/api/products").set(bearer(admin.token)).field(nuevo);
     assert.equal(res.status, 400);

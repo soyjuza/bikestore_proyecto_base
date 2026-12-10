@@ -69,7 +69,10 @@ async function validar(data) {
     throw new AppError("La categoría no existe.", 400);
   }
 
-  return { nombre, descripcion, categoria, precio: Math.round(Number(precio)), stock: Number(stock) };
+  // Se guarda el id tal como está en la tabla y no lo que se escribió: la intercalación utf8mb4_unicode_ci
+  // compara «montaña» y «Montana» igual que «montana», y si se guardara lo escrito el producto no aparecería
+  // al filtrar por categoría en la tienda.
+  return { nombre, descripcion, categoria: categorias[0].id_categoria, precio: Math.round(Number(precio)), stock: Number(stock) };
 }
 
 /* RF-01: catálogo, solo productos activos. El administrador puede pedir también los inactivos.
