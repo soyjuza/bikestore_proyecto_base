@@ -9,6 +9,16 @@ async function register(req, res, next) {
   }
 }
 
+// solo mientras la base no tenga ningún admin
+async function registerFirstAdmin(req, res, next) {
+  try {
+    const { id_usuario } = await authService.registerFirstAdmin(req.body);
+    res.status(201).json({ ok: true, message: "Administrador creado", id_usuario });
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function login(req, res, next) {
   try {
     const { user, token } = await authService.loginUser(req.body);
@@ -45,4 +55,4 @@ async function resetPassword(req, res, next) {
   }
 }
 
-module.exports = { register, login, requestReset, checkReset, resetPassword };
+module.exports = { register, registerFirstAdmin, login, requestReset, checkReset, resetPassword };

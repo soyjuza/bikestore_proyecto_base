@@ -21,8 +21,8 @@ function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-// RF-13, RF-14: los clientes se registran solos; el rol siempre es «cliente». Contraseña con bcrypt (RNF-05).
-async function registerUser(data) {
+// Revisa los datos del formulario de registro (los usa el registro de clientes y el del primer admin)
+function datosRegistro(data) {
   const nombre = texto(data.nombre);
   const email = correo(data.email);
   const password = typeof data.password === "string" ? data.password : "";
@@ -37,8 +37,11 @@ async function registerUser(data) {
   if (nombre.length > 100) {
     throw new AppError("El nombre no puede tener más de 100 caracteres.", 400);
   }
+  return { nombre, email, password };
+}
 
-  const [existing] = await pool.execute(
+async function insertarUsuario(conn, { nombre, email, password }, rol) {
+  const [existing] = await conn.execute(
     "SELECT id_usuario FROM usuarios WHERE email = ?",
     [email],
   );
@@ -50,9 +53,9 @@ async function registerUser(data) {
   const hash = await bcrypt.hash(password, env.bcryptRounds);
 
   try {
-    const [result] = await pool.execute(
+    const [result] = await conn.execute(
       "INSERT INTO usuarios (nombre, email, password, rol) VALUES (?,?,?,?)",
-      [nombre, email, hash, "cliente"],
+      [nombre, email, hash, rol],
     );
     return { id_usuario: result.insertId };
   } catch (error) {
@@ -61,6 +64,33 @@ async function registerUser(data) {
       throw new AppError("Este correo ya tiene una cuenta. Inicie sesión o recupere su contraseña.", 409);
     }
     throw error;
+  }
+}
+
+// RF-13, RF-14: los clientes se registran solos; el rol siempre es «cliente». Contraseña con bcrypt (RNF-05).
+async function registerUser(data) {
+  return insertarUsuario(pool, datosRegistro(data), "cliente");
+}
+
+// Primer administrador de una base nueva. Solo funciona mientras no exista ningún admin:
+// después queda cerrada y los demás admins se nombran con PATCH /api/users/:id/rol.
+// El candado evita que dos peticiones al mismo tiempo creen dos "primeros" admins.
+async function registerFirstAdmin(data) {
+  const datos = datosRegistro(data);
+  const conn = await pool.getConnection();
+  try {
+    const [[candado]] = await conn.query("SELECT GET_LOCK('bikestore_admin_inicial', 5) AS ok");
+    if (!candado.ok) {
+      throw new AppError("Intente de nuevo en un momento.", 503);
+    }
+    const [admins] = await conn.execute("SELECT id_usuario FROM usuarios WHERE rol = 'admin' LIMIT 1");
+    if (admins.length) {
+      throw new AppError("Ya existe un administrador. Pídale a un admin que le asigne el rol.", 409);
+    }
+    return await insertarUsuario(conn, datos, "admin");
+  } finally {
+    await conn.query("SELECT RELEASE_LOCK('bikestore_admin_inicial')").catch(() => {});
+    conn.release();
   }
 }
 
@@ -232,5 +262,5 @@ async function avisarCambioDeContrasena(idUsuario) {
 }
 
 module.exports = {
-  registerUser, loginUser, requestPasswordReset, checkResetToken, resetPassword, avisarCambioDeContrasena,
+  registerUser, registerFirstAdmin, loginUser, requestPasswordReset, checkResetToken, resetPassword, avisarCambioDeContrasena,
 };

@@ -61,6 +61,7 @@ y las de seguridad están explicadas en `backend/docs/pruebas-seguridad.md`.
 Públicas:
 - `GET  /api/health`
 - `POST /api/auth/register` · `POST /api/auth/login`
+- `POST /api/auth/admin-inicial`: crea el primer administrador, solo si la base no tiene ninguno (después responde 409)
 - `POST /api/auth/recover` · `GET /api/auth/reset/:token` · `POST /api/auth/reset`
 - `GET  /api/products` · `GET /api/products/:id`
 - `GET  /api/products?categoria=montana&orden=asc` (filtro por categoría y orden por precio, `asc` o `desc`)
