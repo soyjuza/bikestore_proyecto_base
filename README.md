@@ -73,6 +73,7 @@ Con sesión:
 
 Solo `admin`:
 - `GET /api/products?todos=1` · `POST /api/products` · `PUT /api/products/:id` · `PATCH /api/products/:id/estado`
+- `POST /api/products/:id/imagenes` (campo `imagenes`, hasta 5 fotos adicionales) · `DELETE /api/products/:id/imagenes/:idImagen` · `PATCH /api/products/:id/imagenes/:idImagen/principal` · `PUT /api/products/:id/imagenes/orden` (`{ "ids": [3, 1, 2] }`)
 - `GET /api/orders?estado=Enviado&q=texto` · `PATCH /api/orders/:numero/estado` con `{ "estado": "En preparación" }` (solo pasa al siguiente: Pagado → En preparación → Enviado → Entregado)
 - `GET /api/products?todos=1&q=casco` busca por nombre · `GET /api/users?q=laura` busca por nombre o correo
 - `GET /api/users` · `PATCH /api/users/:id/rol` · `PATCH /api/users/:id/estado`

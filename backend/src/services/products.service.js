@@ -3,7 +3,7 @@ const path = require("path");
 const pool = require("../config/db");
 const AppError = require("../utils/AppError");
 const { texto, enteroPositivo, escaparLike } = require("../utils/validar");
-const { UPLOAD_DIR } = require("../middlewares/upload.middleware");
+const { UPLOAD_DIR, MAX_ADICIONALES } = require("../middlewares/upload.middleware");
 
 const COLUMNS = "id_producto, nombre, descripcion, categoria, precio, stock, activo, imagen, foto";
 const PRECIO_MAX = 999999999;
@@ -18,6 +18,20 @@ const ORDEN = {
 
 function toProduct(row) {
   return { ...row, precio: Number(row.precio), activo: Boolean(row.activo) };
+}
+
+// Le pega a cada producto su lista de fotos adicionales: imagenes = [{ id_imagen, archivo, orden }]
+async function conImagenes(productos) {
+  if (!productos.length) return productos;
+  const ids = productos.map((p) => p.id_producto);
+  const [rows] = await pool.query(
+    "SELECT id_imagen, id_producto, archivo, orden FROM producto_imagenes WHERE id_producto IN (?) ORDER BY orden, id_imagen",
+    [ids],
+  );
+  return productos.map((p) => ({
+    ...p,
+    imagenes: rows.filter((r) => r.id_producto === p.id_producto).map(({ id_imagen, archivo, orden }) => ({ id_imagen, archivo, orden })),
+  }));
 }
 
 async function borrarImagenSiExiste(imagen) {
@@ -106,7 +120,7 @@ async function listProducts({ incluirInactivos = false, categoria, orden, q } = 
      ORDER BY ${ordenSql}`,
     params,
   );
-  return rows.map(toProduct);
+  return conImagenes(rows.map(toProduct));
 }
 
 async function getProductById(id, { soloActivos = false } = {}) {
@@ -124,7 +138,7 @@ async function getProductById(id, { soloActivos = false } = {}) {
     throw new AppError("Producto no disponible", 404);
   }
 
-  return toProduct(rows[0]);
+  return (await conImagenes([toProduct(rows[0])]))[0];
 }
 
 // RF-17
@@ -167,7 +181,87 @@ async function setProductActive(id, activo) {
   return getProductById(actual.id_producto);
 }
 
+// Fotos adicionales (galería del detalle). La principal sigue en productos.imagen.
+async function buscarImagen(idProducto, idImagen) {
+  const id = enteroPositivo(idImagen);
+  const [rows] = id
+    ? await pool.execute("SELECT id_imagen, archivo FROM producto_imagenes WHERE id_imagen = ? AND id_producto = ?", [id, idProducto])
+    : [[]];
+  if (!rows.length) {
+    throw new AppError("La foto no existe en este producto.", 404);
+  }
+  return rows[0];
+}
+
+async function addImages(id, archivos) {
+  const producto = await getProductById(id);
+  if (!archivos.length) {
+    throw new AppError("Agregue al menos una foto en el campo imagenes.", 400);
+  }
+  if (producto.imagenes.length + archivos.length > MAX_ADICIONALES) {
+    const quedan = MAX_ADICIONALES - producto.imagenes.length;
+    throw new AppError(
+      quedan > 0
+        ? `Solo puede agregar ${quedan} foto${quedan === 1 ? "" : "s"} más (máximo ${MAX_ADICIONALES} adicionales).`
+        : `El producto ya tiene ${MAX_ADICIONALES} fotos adicionales. Quite alguna para agregar otra.`,
+      400,
+    );
+  }
+  let orden = Math.max(0, ...producto.imagenes.map((i) => i.orden));
+  for (const archivo of archivos) {
+    orden += 1;
+    await pool.execute("INSERT INTO producto_imagenes (id_producto, archivo, orden) VALUES (?,?,?)", [producto.id_producto, archivo, orden]);
+  }
+  return getProductById(producto.id_producto);
+}
+
+async function removeImage(id, idImagen) {
+  const producto = await getProductById(id);
+  const imagen = await buscarImagen(producto.id_producto, idImagen);
+  await pool.execute("DELETE FROM producto_imagenes WHERE id_imagen = ?", [imagen.id_imagen]);
+  await borrarImagenSiExiste(imagen.archivo);
+  return getProductById(producto.id_producto);
+}
+
+// La foto adicional pasa a ser la principal y la principal toma su lugar en la galería
+async function makePrincipal(id, idImagen) {
+  const producto = await getProductById(id);
+  const imagen = await buscarImagen(producto.id_producto, idImagen);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute("UPDATE productos SET imagen = ? WHERE id_producto = ?", [imagen.archivo, producto.id_producto]);
+    await conn.execute("UPDATE producto_imagenes SET archivo = ? WHERE id_imagen = ?", [producto.imagen, imagen.id_imagen]);
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return getProductById(producto.id_producto);
+}
+
+// Orden de la galería: recibe los id_imagen en el orden en que deben quedar (todos, sin repetir)
+async function sortImages(id, ids) {
+  const producto = await getProductById(id);
+  const actuales = producto.imagenes.map((i) => i.id_imagen).sort((a, b) => a - b);
+  const pedidos = Array.isArray(ids) ? ids.map((x) => enteroPositivo(x)) : [];
+  const mismos = pedidos.length === actuales.length && [...pedidos].sort((a, b) => a - b).every((x, i) => x === actuales[i]);
+  if (!mismos) {
+    throw new AppError("Envíe en ids todas las fotos adicionales del producto, cada una una sola vez.", 400);
+  }
+  for (const [i, idImagen] of pedidos.entries()) {
+    await pool.execute("UPDATE producto_imagenes SET orden = ? WHERE id_imagen = ?", [i + 1, idImagen]);
+  }
+  return getProductById(producto.id_producto);
+}
+
 module.exports = {
+  sortImages,
+  addImages,
+  removeImage,
+  makePrincipal,
   listProducts,
   getProductById,
   createProduct,

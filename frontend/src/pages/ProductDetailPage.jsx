@@ -2,21 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useCart } from '../hooks/useCart';
 import ProductCard from '../components/ProductCard';
-import { Breadcrumbs, EmptyState, ProductImage, Stepper } from '../components/ui';
+import { Breadcrumbs, EmptyState, Stepper } from '../components/ui';
 import { TIPOS, categoriaById } from '../data/seed';
-import { money } from '../utils/format';
+import { money, urlImagen } from '../utils/format';
 
 // RF-05: detalle del producto con galería, zoom, existencias, cantidad y productos relacionados
 export default function ProductDetailPage() {
     const { id } = useParams();
     const { products, productsLoaded, qtyOf, add } = useCart();
     const [qty, setQty] = useState(1);
-    const [view, setView] = useState('cut');
+    const [view, setView] = useState(0);
     const [zoom, setZoom] = useState(false);
 
     useEffect(() => {
         setQty(1);
-        setView('cut');
+        setView(0);
         setZoom(false);
     }, [id]);
 
@@ -46,7 +46,12 @@ export default function ProductDetailPage() {
     const inCart = qtyOf(p.id_producto);
     const room = Math.max(0, p.stock - inCart);
     const q = Math.min(qty, Math.max(1, room));
-    const gallery = p.foto ? view : 'cut';
+    // galería: la foto principal y luego las adicionales que subió el administrador
+    const fotos = [
+        { src: urlImagen(p.imagen), foto: false },
+        ...(p.imagenes || []).map((i) => ({ src: urlImagen(i.archivo), foto: i.archivo === p.foto }))
+    ];
+    const actual = fotos[Math.min(view, fotos.length - 1)];
     const related = products.filter((x) => x.categoria === p.categoria && x.id_producto !== p.id_producto).slice(0, 4);
 
     function addToCart() {
@@ -83,19 +88,19 @@ export default function ProductDetailPage() {
             </section>
 
             <section className="wrap pgrid">
-                <div className={`gal${p.foto ? '' : ' solo'}`}>
-                    {p.foto && (
-                        <div className="thumbs" role="group" aria-label="Vistas del producto">
-                            <button className="tbtn" aria-pressed={gallery === 'cut'} aria-label="Ver el producto" onClick={() => { setView('cut'); setZoom(false); }}>
-                                <ProductImage product={p} decorative />
-                            </button>
-                            <button className="tbtn" aria-pressed={gallery === 'foto'} aria-label="Ver la foto original" onClick={() => { setView('foto'); setZoom(false); }}>
-                                <ProductImage product={p} photo decorative />
-                            </button>
+                <div className={`gal${fotos.length > 1 ? '' : ' solo'}`}>
+                    {fotos.length > 1 && (
+                        <div className="thumbs" role="group" aria-label="Fotos del producto">
+                            {fotos.map((f, i) => (
+                                <button key={f.src} className="tbtn" aria-pressed={view === i} aria-label={`Ver la foto ${i + 1} de ${fotos.length}`}
+                                    onClick={() => { setView(i); setZoom(false); }}>
+                                    <img className={f.foto ? 'photo' : undefined} src={f.src} alt="" loading="lazy" decoding="async" />
+                                </button>
+                            ))}
                         </div>
                     )}
                     <div className={`media zoom${zoom ? ' on' : ''}${out ? ' out' : ''}`} onClick={clickZoom} onMouseMove={zoom ? moveZoom : undefined} onMouseLeave={() => setZoom(false)}>
-                        <ProductImage product={p} photo={gallery === 'foto'} lazy={false} />
+                        <img className={actual.foto ? 'photo' : undefined} src={actual.src} alt={p.nombre} decoding="async" />
                         {out && <span className="flag">Agotado</span>}
                     </div>
                     <p className="zhint">Haz clic en la foto para ampliarla y otra vez para alejarla.</p>

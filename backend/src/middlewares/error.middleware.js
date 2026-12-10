@@ -12,7 +12,9 @@ function errorHandler(error, req, res, next) {
     if (error instanceof multer.MulterError) {
         const message = error.code === 'LIMIT_FILE_SIZE'
             ? 'La imagen no puede pesar más de 2 MB'
-            : 'No se pudo subir la imagen';
+            : error.code === 'LIMIT_FILE_COUNT' || (error.code === 'LIMIT_UNEXPECTED_FILE' && error.field === 'imagenes')
+                ? 'Puede subir máximo 5 fotos adicionales'
+                : 'No se pudo subir la imagen';
         return res.status(400).json({ ok: false, message });
     }
 

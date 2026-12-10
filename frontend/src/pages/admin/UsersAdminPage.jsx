@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { EmptyState } from '../../components/ui';
@@ -25,7 +26,15 @@ export default function UsersAdminPage() {
     const { user: me } = useAuth();
     const toast = useToast();
     const [users, setUsers] = useState([]);
-    const [filters, setFilters] = useState({ q: '', grupo: 'todos' });
+    const [filters, setFilters] = useState({ q: '' });
+    const [params, setParams] = useSearchParams();
+    // el grupo va en la dirección (/admin/usuarios?grupo=cliente) para que el menú de la izquierda lleve directo
+    const grupo = GRUPOS[params.get('grupo')] ? params.get('grupo') : 'todos';
+    const verGrupo = (k) => {
+        if (k === 'todos') params.delete('grupo');
+        else params.set('grupo', k);
+        setParams(params, { replace: true });
+    };
 
     const load = useCallback(async () => {
         try {
@@ -61,7 +70,7 @@ export default function UsersAdminPage() {
 
     const q = filters.q.trim().toLowerCase();
     const list = users.filter((u) => (!q || u.nombre.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-        && GRUPOS[filters.grupo].test(u));
+        && GRUPOS[grupo].test(u));
 
     const setF = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
 
@@ -76,7 +85,7 @@ export default function UsersAdminPage() {
 
             <div className="sumcards" role="group" aria-label="Filtrar usuarios">
                 {Object.entries(GRUPOS).map(([k, g]) => (
-                    <button key={k} type="button" aria-pressed={filters.grupo === k} onClick={() => setFilters({ ...filters, grupo: k })} style={g.color ? { '--c': g.color } : undefined}>
+                    <button key={k} type="button" aria-pressed={grupo === k} onClick={() => verGrupo(k)} style={g.color ? { '--c': g.color } : undefined}>
                         <span>{g.color && <i />}{g.nombre}</span>
                         <strong><CountUp value={users.filter(g.test).length} /></strong>
                     </button>

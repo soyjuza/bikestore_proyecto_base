@@ -53,27 +53,44 @@ async function borrarArchivo(file) {
     }
 }
 
+async function esImagenReal(file) {
+    const handle = await fs.open(file.path, 'r');
+    const bytes = Buffer.alloc(12);
+    await handle.read(bytes, 0, 12, 0);
+    await handle.close();
+    return tipoReal(bytes) === file.mimetype;
+}
+
 async function verificarImagen(req, res, next) {
-    if (!req.file) return next();
+    // sirve para una imagen (req.file) o para varias (req.files)
+    const archivos = req.file ? [req.file] : req.files || [];
+    if (!archivos.length) return next();
 
     try {
-        const handle = await fs.open(req.file.path, 'r');
-        const bytes = Buffer.alloc(12);
-        await handle.read(bytes, 0, 12, 0);
-        await handle.close();
-
-        if (tipoReal(bytes) !== req.file.mimetype) {
-            await borrarArchivo(req.file);
-            return next(new AppError('El archivo no es una imagen válida (solo jpg, png o webp)', 400));
+        for (const file of archivos) {
+            if (!(await esImagenReal(file))) {
+                await Promise.all(archivos.map(borrarArchivo));
+                return next(new AppError('El archivo no es una imagen válida (solo jpg, png o webp)', 400));
+            }
         }
         next();
     } catch (error) {
-        await borrarArchivo(req.file);
+        await Promise.all(archivos.map(borrarArchivo));
         next(error);
     }
 }
 
+// Fotos adicionales: hasta 5 en el campo «imagenes» (el servicio revisa que no pasen de 5 en total)
+const MAX_ADICIONALES = 5;
+const recibirImagenes = multer({
+    storage,
+    fileFilter,
+    limits: { fileSize: MAX_SIZE, files: MAX_ADICIONALES, fields: 5 }
+}).array('imagenes', MAX_ADICIONALES);
+
 // Imagen de producto (campo «imagen» del FormData que envía el panel del administrador)
 const uploadProductoImagen = [recibirImagen, verificarImagen];
 
-module.exports = { uploadProductoImagen, borrarArchivo, UPLOAD_DIR };
+const uploadProductoImagenes = [recibirImagenes, verificarImagen];
+
+module.exports = { uploadProductoImagen, uploadProductoImagenes, borrarArchivo, UPLOAD_DIR, MAX_ADICIONALES };

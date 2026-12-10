@@ -51,3 +51,30 @@ export async function setProductActive(id, activo) {
     if (USE_MOCK) return mock.setProductActive(id, activo);
     return (await api(`/products/${id}/estado`, { method: 'PATCH', body: json({ activo }) })).data;
 }
+
+// Fotos adicionales de la galería (hasta 5). La principal va con createProduct/updateProduct.
+function sinDemo() {
+    throw new Error('Las fotos adicionales no están disponibles en el modo de demostración.');
+}
+
+export async function addProductImages(id, files) {
+    if (USE_MOCK) return sinDemo();
+    const formData = new FormData();
+    files.forEach((f) => formData.append('imagenes', f));
+    return (await api(`/products/${id}/imagenes`, { method: 'POST', body: formData })).data;
+}
+
+export async function removeProductImage(id, idImagen) {
+    if (USE_MOCK) return sinDemo();
+    return (await api(`/products/${id}/imagenes/${idImagen}`, { method: 'DELETE' })).data;
+}
+
+export async function makeProductImagePrincipal(id, idImagen) {
+    if (USE_MOCK) return sinDemo();
+    return (await api(`/products/${id}/imagenes/${idImagen}/principal`, { method: 'PATCH' })).data;
+}
+
+export async function sortProductImages(id, ids) {
+    if (USE_MOCK) return sinDemo();
+    return (await api(`/products/${id}/imagenes/orden`, { method: 'PUT', body: json({ ids }) })).data;
+}

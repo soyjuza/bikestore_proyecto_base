@@ -57,4 +57,42 @@ async function setActive(req, res, next) {
     }
 }
 
-module.exports = { list, getById, create, update, setActive };
+// Fotos adicionales (galería del detalle)
+async function addImages(req, res, next) {
+    try {
+        const data = await productsService.addImages(req.params.id, (req.files || []).map((f) => f.filename));
+        res.status(201).json({ ok: true, data });
+    } catch (error) {
+        await Promise.all((req.files || []).map(borrarArchivo));
+        next(error);
+    }
+}
+
+async function removeImage(req, res, next) {
+    try {
+        const data = await productsService.removeImage(req.params.id, req.params.idImagen);
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function makePrincipal(req, res, next) {
+    try {
+        const data = await productsService.makePrincipal(req.params.id, req.params.idImagen);
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function sortImages(req, res, next) {
+    try {
+        const data = await productsService.sortImages(req.params.id, req.body.ids);
+        res.json({ ok: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { list, getById, create, update, setActive, addImages, removeImage, makePrincipal, sortImages };

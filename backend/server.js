@@ -1,8 +1,10 @@
 const app = require("./src/app");
 const env = require("./src/config/env");
 const seedAdmin = require("./src/startup/seedAdmin");
+const migraciones = require("./src/startup/migraciones");
 
 async function start() {
+  await migraciones();
   await seedAdmin();
 
   app.listen(env.port, () => {

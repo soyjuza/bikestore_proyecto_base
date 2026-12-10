@@ -200,3 +200,103 @@ describe("Administración de productos", () => {
     assert.ok(sinSesion.body.data.every((p) => p.activo));
   });
 });
+
+describe("Fotos adicionales del producto (galería)", () => {
+  let id;
+  const archivosDe = async () => (await request(app).get(`/api/products/${id}`)).body.data;
+  const subir = (n, token = admin.token, campo = "imagenes") => {
+    let req = request(app).post(`/api/products/${id}/imagenes`).set(bearer(token));
+    for (let i = 0; i < n; i++) req = req.attach(campo, PNG, { filename: `foto${i}.png`, contentType: "image/png" });
+    return req;
+  };
+
+  before(async () => {
+    const res = await request(app).post("/api/products").set(bearer(admin.token))
+      .field({ nombre: "Galería de prueba", descripcion: "Producto para probar fotos.", categoria: "ruta", precio: "100000", stock: "3" })
+      .attach("imagen", PNG, { filename: "principal.png", contentType: "image/png" });
+    id = res.body.data.id_producto;
+    subidas.push(res.body.data.imagen);
+  });
+
+  test("los productos de la demo traen su foto original como foto adicional", async () => {
+    const res = await request(app).get("/api/products/1");
+    assert.ok(Array.isArray(res.body.data.imagenes));
+    assert.equal(res.body.data.imagenes.length, 1);
+    assert.equal(res.body.data.imagenes[0].archivo, res.body.data.foto);
+  });
+
+  test("un producto nuevo empieza sin fotos adicionales", async () => {
+    assert.deepEqual((await archivosDe()).imagenes, []);
+  });
+
+  test("el administrador sube varias fotos de una vez (201) y quedan en orden", async () => {
+    const res = await subir(3);
+    assert.equal(res.status, 201);
+    assert.equal(res.body.data.imagenes.length, 3);
+    assert.deepEqual(res.body.data.imagenes.map((i) => i.orden), [1, 2, 3]);
+    res.body.data.imagenes.forEach((i) => subidas.push(i.archivo));
+  });
+
+  test("no deja pasar de 5 fotos adicionales", async () => {
+    const res = await subir(3);
+    assert.equal(res.status, 400);
+    assert.equal(res.body.message, "Solo puede agregar 2 fotos más (máximo 5 adicionales).");
+    assert.equal((await archivosDe()).imagenes.length, 3);
+
+    const seis = await subir(6);
+    assert.equal(seis.status, 400);
+    assert.equal(seis.body.message, "Puede subir máximo 5 fotos adicionales");
+  });
+
+  test("sin fotos responde 400, sin sesión 401 y un cliente 403", async () => {
+    const vacio = await request(app).post(`/api/products/${id}/imagenes`).set(bearer(admin.token));
+    assert.equal(vacio.status, 400);
+    assert.equal((await request(app).post(`/api/products/${id}/imagenes`)).status, 401);
+    assert.equal((await subir(1, cliente.token)).status, 403);
+  });
+
+  test("un archivo que no es imagen se rechaza aunque diga que es PNG", async () => {
+    const res = await request(app).post(`/api/products/${id}/imagenes`).set(bearer(admin.token))
+      .attach("imagenes", Buffer.from("esto no es una imagen"), { filename: "falsa.png", contentType: "image/png" });
+    assert.equal(res.status, 400);
+  });
+
+  test("hacer principal intercambia la foto principal con la adicional", async () => {
+    const antes = await archivosDe();
+    const segunda = antes.imagenes[1];
+    const res = await request(app).patch(`/api/products/${id}/imagenes/${segunda.id_imagen}/principal`).set(bearer(admin.token));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.imagen, segunda.archivo);
+    assert.equal(res.body.data.imagenes[1].archivo, antes.imagen);
+    assert.equal(res.body.data.imagenes[1].id_imagen, segunda.id_imagen);
+  });
+
+  test("el orden de la galería se cambia enviando los ids en el orden nuevo", async () => {
+    const ids = (await archivosDe()).imagenes.map((i) => i.id_imagen);
+    const res = await request(app).put(`/api/products/${id}/imagenes/orden`).set(bearer(admin.token)).send({ ids: [...ids].reverse() });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.imagenes.map((i) => i.id_imagen), [...ids].reverse());
+
+    const incompleto = await request(app).put(`/api/products/${id}/imagenes/orden`).set(bearer(admin.token)).send({ ids: [ids[0]] });
+    assert.equal(incompleto.status, 400);
+    const repetido = await request(app).put(`/api/products/${id}/imagenes/orden`).set(bearer(admin.token)).send({ ids: [ids[0], ids[0], ids[1]] });
+    assert.equal(repetido.status, 400);
+  });
+
+  test("quitar una foto la borra de la galería y del disco", async () => {
+    const antes = await archivosDe();
+    const primera = antes.imagenes[0];
+    const res = await request(app).delete(`/api/products/${id}/imagenes/${primera.id_imagen}`).set(bearer(admin.token));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.imagenes.length, 2);
+    assert.ok(!res.body.data.imagenes.some((i) => i.id_imagen === primera.id_imagen));
+    assert.equal(fs.existsSync(path.join(UPLOADS, primera.archivo)), false);
+  });
+
+  test("una foto que no existe o de otro producto responde 404", async () => {
+    assert.equal((await request(app).delete(`/api/products/${id}/imagenes/99999`).set(bearer(admin.token))).status, 404);
+    const deOtro = (await request(app).get("/api/products/1")).body.data.imagenes[0];
+    assert.equal((await request(app).delete(`/api/products/${id}/imagenes/${deOtro.id_imagen}`).set(bearer(admin.token))).status, 404);
+    assert.equal((await request(app).patch(`/api/products/${id}/imagenes/abc/principal`).set(bearer(admin.token))).status, 404);
+  });
+});

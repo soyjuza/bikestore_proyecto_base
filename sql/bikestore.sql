@@ -15,6 +15,7 @@ DROP TABLE IF EXISTS direcciones;
 DROP TABLE IF EXISTS municipios;
 DROP TABLE IF EXISTS departamentos;
 DROP TABLE IF EXISTS recuperaciones;
+DROP TABLE IF EXISTS producto_imagenes;
 DROP TABLE IF EXISTS productos;
 DROP TABLE IF EXISTS categorias;
 DROP TABLE IF EXISTS usuarios;
@@ -99,6 +100,19 @@ CREATE TABLE productos (
     CHECK (stock >= 0)
 );
 
+-- Fotos adicionales de cada producto (galería del detalle). Un producto tiene varias (1:N),
+-- por eso no van como columnas de productos. La foto principal sigue en productos.imagen
+-- (es la que sale en el catálogo, el carrito y los pedidos); aquí van hasta 5 más.
+-- orden: posición en la galería (1, 2, 3...). Si el producto se borra, sus fotos también.
+CREATE TABLE producto_imagenes (
+    id_imagen INT AUTO_INCREMENT PRIMARY KEY,
+    id_producto INT NOT NULL,
+    archivo VARCHAR(255) NOT NULL,                           -- ruta /img/... o archivo en uploads/productos
+    orden INT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
+);
+
 -- RF-08..12: un pedido nace como carrito y se vuelve compra al pagar.
 -- Mientras estado = 'Carrito' es la lista que el cliente va armando (queda guardada en su cuenta, RF-08):
 -- numero, direccion, ciudad y telefono van en NULL porque todavía no se ha pagado.
@@ -176,6 +190,10 @@ INSERT INTO productos (id_producto, nombre, categoria, precio, stock, activo, de
 (15, 'Kit de herramientas',         'accesorios', 379000,  12, 1, 'Multiherramienta de 24 funciones: llaves allen, destornilladores y troncha cadena.', '/img/recortes/p15.webp', '/img/productos/p15.jpg'),
 (16, 'Candado en U',                'accesorios', 69000,   3,  1, 'Acero endurecido de 14 mm con dos llaves de seguridad.', '/img/recortes/p16.webp', '/img/productos/p16.jpg'),
 (17, 'Caramañola 750 ml',           'accesorios', 45000,   0,  0, 'Botella de plástico flexible con válvula de chorro, para el portacaramañola.', '/img/recortes/p17.webp', '/img/productos/p17.jpg');
+
+-- La foto original de los productos de la demo pasa a ser su primera foto adicional
+INSERT INTO producto_imagenes (id_producto, archivo, orden)
+SELECT id_producto, foto, 1 FROM productos WHERE foto IS NOT NULL;
 
 -- Departamentos y municipios de Colombia (DIVIPOLA del DANE, datos.gov.co, conjunto gdxc-w37w).
 -- 33 departamentos (con Bogotá D.C.) y 1122 municipios y áreas no municipalizadas.
