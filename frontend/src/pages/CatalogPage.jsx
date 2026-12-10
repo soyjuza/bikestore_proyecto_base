@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCart } from '../hooks/useCart';
 import ProductCard from '../components/ProductCard';
@@ -10,7 +11,14 @@ const SORT_TEXT = { asc: 'precio de menor a mayor', desc: 'precio de mayor a men
 
 // RF-01..04: catálogo público, filtro por categoría y orden por precio (quedan en la URL)
 export default function CatalogPage() {
-    const { products } = useCart();
+    const { products, productsLoaded, productsError, refreshProducts } = useCart();
+    const [retrying, setRetrying] = useState(false);
+
+    async function retry() {
+        setRetrying(true);
+        await refreshProducts();
+        setRetrying(false);
+    }
     const [params, setParams] = useSearchParams();
     const cat = CATEGORIAS.some((c) => c.id === params.get('categoria')) ? params.get('categoria') : 'todas';
     const orden = ['asc', 'desc'].includes(params.get('orden')) ? params.get('orden') : 'none';
@@ -31,7 +39,18 @@ export default function CatalogPage() {
     const category = cat === 'todas' ? null : categoriaById(cat);
 
     let body;
-    if (!products.length) {
+    if (!products.length && !productsLoaded) {
+        body = <EmptyState title="Cargando catálogo…" />;
+    } else if (!products.length && productsError) {
+        body = (
+            <EmptyState
+                title="No pudimos cargar el catálogo"
+                action={<button className="btn btn-primary" onClick={retry} disabled={retrying}>{retrying ? 'Cargando…' : 'Reintentar'}</button>}
+            >
+                Revisa tu conexión e inténtalo de nuevo.
+            </EmptyState>
+        );
+    } else if (!products.length) {
         body = <EmptyState title="Catálogo vacío">No hay productos disponibles en este momento.</EmptyState>;
     } else if (!list.length) {
         body = (

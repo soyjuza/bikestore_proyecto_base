@@ -24,6 +24,17 @@ if (claveDebil && nodeEnv === "development") {
   console.warn("Aviso: JWT_SECRET es muy corta. Cámbiela antes de desplegar (mínimo 32 caracteres).");
 }
 
+// Un origen puede llevar * para aceptar las direcciones que Vercel crea en cada despliegue,
+// por ejemplo https://bikestore-*-equipo.vercel.app. El * solo cubre letras, números y guiones.
+function toOrigin(origin) {
+  if (!origin.includes("*")) return origin;
+  const pattern = origin
+    .split("*")
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[a-z0-9-]+");
+  return new RegExp(`^${pattern}$`);
+}
+
 const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 
 module.exports = {
@@ -34,7 +45,8 @@ module.exports = {
   corsOrigins: (process.env.CORS_ORIGINS || frontendUrl)
     .split(",")
     .map((o) => o.trim().replace(/\/$/, ""))
-    .filter(Boolean),
+    .filter(Boolean)
+    .map(toOrigin),
   db: {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
