@@ -11,6 +11,7 @@ const ordersRoutes = require("./routes/orders.routes");
 const addressesRoutes = require("./routes/addresses.routes");
 const usersRoutes = require("./routes/users.routes");
 const reportsRoutes = require("./routes/reports.routes");
+const actividadRoutes = require("./routes/actividad.routes");
 const errorHandler = require("./middlewares/error.middleware");
 const { limiteGeneral } = require("./middlewares/rateLimit.middleware");
 
@@ -60,6 +61,7 @@ app.use("/api/orders", ordersRoutes);
 app.use("/api/addresses", addressesRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/reports", reportsRoutes);
+app.use("/api/actividad", actividadRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

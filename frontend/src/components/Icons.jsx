@@ -95,6 +95,14 @@ export function IconUsers() {
     );
 }
 
+export function IconActivity() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M3 12h4l3-8 4 16 3-8h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
 export function IconShop() {
     return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">

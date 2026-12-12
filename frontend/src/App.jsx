@@ -25,6 +25,7 @@ import DashboardPage from './pages/admin/DashboardPage';
 import OrdersAdminPage from './pages/admin/OrdersAdminPage';
 import ProductsAdminPage from './pages/admin/ProductsAdminPage';
 import UsersAdminPage from './pages/admin/UsersAdminPage';
+import ActivityAdminPage from './pages/admin/ActivityAdminPage';
 import './assets/styles.css';
 
 export default function App() {
@@ -68,6 +69,7 @@ export default function App() {
                                         <Route path="pedidos" element={<OrdersAdminPage />} />
                                         <Route path="productos" element={<ProductsAdminPage />} />
                                         <Route path="usuarios" element={<UsersAdminPage />} />
+                                        <Route path="actividad" element={<ActivityAdminPage />} />
                                     </Route>
                                 </Route>
 

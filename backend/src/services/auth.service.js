@@ -7,6 +7,7 @@ const { createToken } = require("../utils/jwt");
 const AppError = require("../utils/AppError");
 const { texto, correo, esCorreo, validarPasswordSegura } = require("../utils/validar");
 const { correoRecuperacion, correoContrasenaCambiada } = require("../utils/plantillasCorreo");
+const { registrar, taparCorreo } = require("../utils/actividad");
 
 const MINUTOS_ENLACE = 30;
 const ENLACE_INVALIDO = "El enlace ya no es válido. Solicite uno nuevo.";
@@ -113,14 +114,21 @@ async function loginUser(data) {
 
   // el mismo mensaje para correo o contraseña equivocados: no se dice cuál de los dos falló
   if (!user || !valid) {
+    await registrar({
+      usuario: user,
+      accion: "sesion_fallida",
+      detalle: user ? "Contraseña equivocada" : `Correo no registrado: ${taparCorreo(email)}`,
+    });
     throw new AppError("Correo o contraseña incorrectos.", 401);
   }
 
   if (!user.activo) {
+    await registrar({ usuario: user, accion: "sesion_rechazada", detalle: "La cuenta está desactivada" });
     throw new AppError("Su cuenta está desactivada. Comuníquese con el administrador de la tienda.", 403);
   }
 
   const token = createToken(user);
+  await registrar({ usuario: user, accion: "sesion_iniciada" });
 
   delete user.password;
   user.activo = Boolean(user.activo);
@@ -173,6 +181,7 @@ async function requestPasswordReset(emailRecibido) {
     `INSERT INTO recuperaciones (id_usuario, token, expira) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ${MINUTOS_ENLACE} MINUTE))`,
     [user.id_usuario, hashToken(token)],
   );
+  await registrar({ usuario: user, accion: "recuperacion_pedida", detalle: "Se envió el enlace al correo" });
 
   // El token va después de # y no de ?: lo que va después de # nunca sale del navegador,
   // así no queda guardado en los registros de ningún servidor ni se filtra a otras páginas.
@@ -241,6 +250,7 @@ async function resetPassword(token, password) {
     conn.release();
   }
 
+  await registrar({ usuario: { id_usuario: idUsuario }, accion: "contrasena_cambiada", detalle: "Con el enlace de recuperación" });
   // Sin await: la respuesta no espera a que Gmail entregue el aviso (tarda 2 o 3 segundos).
   avisarCambioDeContrasena(idUsuario);
 }

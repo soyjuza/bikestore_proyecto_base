@@ -7,6 +7,7 @@ CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 USE bikestore;
 
+DROP TABLE IF EXISTS actividad;
 DROP TABLE IF EXISTS pagos;
 DROP TABLE IF EXISTS pedido_detalle;
 DROP TABLE IF EXISTS carrito_items;                       -- ya no existe; se deja por si quedó de una versión anterior
@@ -163,6 +164,23 @@ CREATE TABLE pagos (
     estado ENUM('Aprobado','Rechazado') NOT NULL,
     FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido) ON DELETE CASCADE,
     CHECK (monto >= 0)
+);
+
+-- Registro de actividad: lo que hacen los admins en el panel y los clientes en la tienda
+-- (crear cuenta, iniciar sesión, pagar, cambiar estados, editar productos...).
+-- NO se guarda la IP ni el navegador: solo quién, qué y cuándo (Ley 1581 de 2012).
+-- id_usuario queda en NULL cuando alguien intenta entrar con un correo que no existe.
+-- rol: el rol que tenía la persona en ese momento (si después se lo cambian, el registro no cambia).
+CREATE TABLE actividad (
+    id_actividad INT AUTO_INCREMENT PRIMARY KEY,
+    fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_usuario INT NULL,
+    rol ENUM('admin','cliente') NULL,
+    accion VARCHAR(40) NOT NULL,                             -- código: sesion_iniciada, pedido_estado...
+    referencia VARCHAR(60) NULL,                             -- sobre qué: BS-2026-00003, producto #4, usuario #7
+    detalle VARCHAR(255) NOT NULL DEFAULT '',
+    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE SET NULL,
+    INDEX idx_actividad_fecha (fecha)
 );
 
 INSERT INTO categorias (id_categoria, nombre, descripcion) VALUES

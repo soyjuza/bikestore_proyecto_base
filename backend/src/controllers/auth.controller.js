@@ -1,8 +1,10 @@
 const authService = require("../services/auth.service");
+const { registrar } = require("../utils/actividad");
 
 async function register(req, res, next) {
   try {
     const { id_usuario } = await authService.registerUser(req.body);
+    await registrar({ usuario: { id_usuario, rol: "cliente" }, accion: "cuenta_creada" });
     res.status(201).json({ ok: true, message: "Usuario registrado", id_usuario });
   } catch (error) {
     next(error);
@@ -13,6 +15,7 @@ async function register(req, res, next) {
 async function registerFirstAdmin(req, res, next) {
   try {
     const { id_usuario } = await authService.registerFirstAdmin(req.body);
+    await registrar({ usuario: { id_usuario, rol: "admin" }, accion: "admin_inicial" });
     res.status(201).json({ ok: true, message: "Administrador creado", id_usuario });
   } catch (error) {
     next(error);
